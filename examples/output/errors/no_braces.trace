@@ -1,0 +1,56 @@
+# CITU-TRACE v1 input=examples/output/errors/no_braces.tok
+STEP | STACK (top on left)                          | INPUT                                        | ACTION
+--------------------------------------------------------------------------------------------------------------------------------------------
+1    | Program $                                    | int32 id ( ) shuro int32 id ; id meindalo... | 1: Program -> TopList
+2    | TopList $                                    | int32 id ( ) shuro int32 id ; id meindalo... | 2: TopList -> TopDecl TopList
+3    | TopDecl TopList $                            | int32 id ( ) shuro int32 id ; id meindalo... | 4: TopDecl -> Type id TopTail
+4    | Type id TopTail TopList $                    | int32 id ( ) shuro int32 id ; id meindalo... | 33: Type -> int32
+5    | int32 id TopTail TopList $                   | int32 id ( ) shuro int32 id ; id meindalo... | match 'int32'
+6    | id TopTail TopList $                         | id ( ) shuro int32 id ; id meindalo num ;... | match 'main'
+7    | TopTail TopList $                            | ( ) shuro int32 id ; id meindalo num ; ag... | 7: TopTail -> ( Params ) Block
+8    | ( Params ) Block TopList $                   | ( ) shuro int32 id ; id meindalo num ; ag... | match '('
+9    | Params ) Block TopList $                     | ) shuro int32 id ; id meindalo num ; agar... | 14: Params -> eps
+10   | ) Block TopList $                            | ) shuro int32 id ; id meindalo num ; agar... | match ')'
+11   | Block TopList $                              | shuro int32 id ; id meindalo num ; agar (... | 18: Block -> shuro StmtList khatam
+12   | shuro StmtList khatam TopList $              | shuro int32 id ; id meindalo num ; agar (... | match 'shuro'
+13   | StmtList khatam TopList $                    | int32 id ; id meindalo num ; agar ( id > ... | 19: StmtList -> Stmt StmtList
+14   | Stmt StmtList khatam TopList $               | int32 id ; id meindalo num ; agar ( id > ... | 21: Stmt -> Decl
+15   | Decl StmtList khatam TopList $               | int32 id ; id meindalo num ; agar ( id > ... | 28: Decl -> Type id DeclTail
+16   | Type id DeclTail StmtList khatam TopList $   | int32 id ; id meindalo num ; agar ( id > ... | 33: Type -> int32
+17   | int32 id DeclTail StmtList khatam TopList $  | int32 id ; id meindalo num ; agar ( id > ... | match 'int32'
+18   | id DeclTail StmtList khatam TopList $        | id ; id meindalo num ; agar ( id > num ) ... | match 'x'
+19   | DeclTail StmtList khatam TopList $           | ; id meindalo num ; agar ( id > num ) id ... | 31: DeclTail -> ;
+20   | ; StmtList khatam TopList $                  | ; id meindalo num ; agar ( id > num ) id ... | match ';'
+21   | StmtList khatam TopList $                    | id meindalo num ; agar ( id > num ) id me... | 19: StmtList -> Stmt StmtList
+22   | Stmt StmtList khatam TopList $               | id meindalo num ; agar ( id > num ) id me... | 26: Stmt -> IdStmt
+23   | IdStmt StmtList khatam TopList $             | id meindalo num ; agar ( id > num ) id me... | 46: IdStmt -> id IdTail ;
+24   | id IdTail ; StmtList khatam TopList $        | id meindalo num ; agar ( id > num ) id me... | match 'x'
+25   | IdTail ; StmtList khatam TopList $           | meindalo num ; agar ( id > num ) id meind... | 48: IdTail -> Access meindalo Expr
+26   | Access meindalo Expr ; StmtList khatam To... | meindalo num ; agar ( id > num ) id meind... | 51: Access -> eps
+27   | meindalo Expr ; StmtList khatam TopList $    | meindalo num ; agar ( id > num ) id meind... | match 'meindalo'
+28   | Expr ; StmtList khatam TopList $             | num ; agar ( id > num ) id meindalo num ;... | 56: Expr -> Factor ExprT
+29   | Factor ExprT ; StmtList khatam TopList $     | num ; agar ( id > num ) id meindalo num ;... | 61: Factor -> num
+30   | num ExprT ; StmtList khatam TopList $        | num ; agar ( id > num ) id meindalo num ;... | match '5'
+31   | ExprT ; StmtList khatam TopList $            | ; agar ( id > num ) id meindalo num ; wap... | 59: ExprT -> eps
+32   | ; StmtList khatam TopList $                  | ; agar ( id > num ) id meindalo num ; wap... | match ';'
+33   | StmtList khatam TopList $                    | agar ( id > num ) id meindalo num ; wapis... | 19: StmtList -> Stmt StmtList
+34   | Stmt StmtList khatam TopList $               | agar ( id > num ) id meindalo num ; wapis... | 23: Stmt -> If
+35   | If StmtList khatam TopList $                 | agar ( id > num ) id meindalo num ; wapis... | 39: If -> agar ( Cond ) Block Else
+36   | agar ( Cond ) Block Else StmtList khatam ... | agar ( id > num ) id meindalo num ; wapis... | match 'agar'
+37   | ( Cond ) Block Else StmtList khatam TopLi... | ( id > num ) id meindalo num ; wapis id ;... | match '('
+38   | Cond ) Block Else StmtList khatam TopList $  | id > num ) id meindalo num ; wapis id ; k... | 52: Cond -> Expr Rel Expr
+39   | Expr Rel Expr ) Block Else StmtList khata... | id > num ) id meindalo num ; wapis id ; k... | 56: Expr -> Factor ExprT
+40   | Factor ExprT Rel Expr ) Block Else StmtLi... | id > num ) id meindalo num ; wapis id ; k... | 60: Factor -> id FactorTail
+41   | id FactorTail ExprT Rel Expr ) Block Else... | id > num ) id meindalo num ; wapis id ; k... | match 'x'
+42   | FactorTail ExprT Rel Expr ) Block Else St... | > num ) id meindalo num ; wapis id ; khat... | 66: FactorTail -> eps
+43   | ExprT Rel Expr ) Block Else StmtList khat... | > num ) id meindalo num ; wapis id ; khat... | 59: ExprT -> eps
+44   | Rel Expr ) Block Else StmtList khatam Top... | > num ) id meindalo num ; wapis id ; khat... | 54: Rel -> >
+45   | > Expr ) Block Else StmtList khatam TopLi... | > num ) id meindalo num ; wapis id ; khat... | match '>'
+46   | Expr ) Block Else StmtList khatam TopList $  | num ) id meindalo num ; wapis id ; khatam $  | 56: Expr -> Factor ExprT
+47   | Factor ExprT ) Block Else StmtList khatam... | num ) id meindalo num ; wapis id ; khatam $  | 61: Factor -> num
+48   | num ExprT ) Block Else StmtList khatam To... | num ) id meindalo num ; wapis id ; khatam $  | match '1'
+49   | ExprT ) Block Else StmtList khatam TopLis... | ) id meindalo num ; wapis id ; khatam $      | 59: ExprT -> eps
+50   | ) Block Else StmtList khatam TopList $       | ) id meindalo num ; wapis id ; khatam $      | match ')'
+51   | Block Else StmtList khatam TopList $         | id meindalo num ; wapis id ; khatam $        | ERROR: no rule M[Block, id]
+
+REJECTED after 51 steps

@@ -1,0 +1,24 @@
+CC      = gcc
+CFLAGS  = -Wall -Wextra -std=c99 -D_POSIX_C_SOURCE=200809L -O2
+BIN     = bin
+
+all: $(BIN)/lexer $(BIN)/parser
+
+$(BIN)/lexer: src/lexer/lexer.c src/common/citu.h | $(BIN)
+	$(CC) $(CFLAGS) -o $@ $<
+
+$(BIN)/parser: src/parser/parser.c src/common/citu.h | $(BIN)
+	$(CC) $(CFLAGS) -o $@ $<
+
+$(BIN):
+	mkdir -p $(BIN)
+
+# compile every example; the lexer triggers the parser on its own
+examples: all
+	@for f in examples/*.citu; do ./$(BIN)/lexer $$f examples/output; echo; done
+	@for f in examples/errors/*.citu; do ./$(BIN)/lexer $$f examples/output/errors; echo; done; true
+
+clean:
+	rm -rf $(BIN) out examples/output
+
+.PHONY: all examples clean

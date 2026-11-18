@@ -1,0 +1,185 @@
+Program
+`-- TopList
+    |-- TopDecl
+    |   |-- Type
+    |   |   `-- int32  'int32'
+    |   |-- id  'jama'
+    |   `-- TopTail
+    |       |-- (  '('
+    |       |-- Params
+    |       |   |-- Param
+    |       |   |   |-- Type
+    |       |   |   |   `-- int32  'int32'
+    |       |   |   `-- id  'n'
+    |       |   `-- ParamList -> eps
+    |       |-- )  ')'
+    |       `-- Block
+    |           |-- shuro  'shuro'
+    |           |-- StmtList
+    |           |   |-- Stmt
+    |           |   |   `-- Decl
+    |           |   |       |-- Type
+    |           |   |       |   `-- int32  'int32'
+    |           |   |       |-- id  'i'
+    |           |   |       `-- DeclTail
+    |           |   |           `-- ;  ';'
+    |           |   `-- StmtList
+    |           |       |-- Stmt
+    |           |       |   `-- Decl
+    |           |       |       |-- Type
+    |           |       |       |   `-- int32  'int32'
+    |           |       |       |-- id  'total'
+    |           |       |       `-- DeclTail
+    |           |       |           `-- ;  ';'
+    |           |       `-- StmtList
+    |           |           |-- Stmt
+    |           |           |   `-- IdStmt
+    |           |           |       |-- id  'i'
+    |           |           |       |-- IdTail
+    |           |           |       |   |-- Access -> eps
+    |           |           |       |   |-- meindalo  'meindalo'
+    |           |           |       |   `-- Expr
+    |           |           |       |       |-- Factor
+    |           |           |       |       |   `-- num  '1'
+    |           |           |       |       `-- ExprT -> eps
+    |           |           |       `-- ;  ';'
+    |           |           `-- StmtList
+    |           |               |-- Stmt
+    |           |               |   `-- IdStmt
+    |           |               |       |-- id  'total'
+    |           |               |       |-- IdTail
+    |           |               |       |   |-- Access -> eps
+    |           |               |       |   |-- meindalo  'meindalo'
+    |           |               |       |   `-- Expr
+    |           |               |       |       |-- Factor
+    |           |               |       |       |   `-- num  '0'
+    |           |               |       |       `-- ExprT -> eps
+    |           |               |       `-- ;  ';'
+    |           |               `-- StmtList
+    |           |                   |-- Stmt
+    |           |                   |   `-- While
+    |           |                   |       |-- jabtak  'jabtak'
+    |           |                   |       |-- (  '('
+    |           |                   |       |-- Cond
+    |           |                   |       |   |-- Expr
+    |           |                   |       |   |   |-- Factor
+    |           |                   |       |   |   |   |-- id  'i'
+    |           |                   |       |   |   |   `-- FactorTail -> eps
+    |           |                   |       |   |   `-- ExprT -> eps
+    |           |                   |       |   |-- Rel
+    |           |                   |       |   |   `-- <  '<'
+    |           |                   |       |   `-- Expr
+    |           |                   |       |       |-- Factor
+    |           |                   |       |       |   |-- id  'n'
+    |           |                   |       |       |   `-- FactorTail -> eps
+    |           |                   |       |       `-- ExprT
+    |           |                   |       |           |-- +  '+'
+    |           |                   |       |           |-- Factor
+    |           |                   |       |           |   `-- num  '1'
+    |           |                   |       |           `-- ExprT -> eps
+    |           |                   |       |-- )  ')'
+    |           |                   |       `-- Block
+    |           |                   |           |-- shuro  'shuro'
+    |           |                   |           |-- StmtList
+    |           |                   |           |   |-- Stmt
+    |           |                   |           |   |   `-- IdStmt
+    |           |                   |           |   |       |-- id  'total'
+    |           |                   |           |   |       |-- IdTail
+    |           |                   |           |   |       |   |-- Access -> eps
+    |           |                   |           |   |       |   |-- meindalo  'meindalo'
+    |           |                   |           |   |       |   `-- Expr
+    |           |                   |           |   |       |       |-- Factor
+    |           |                   |           |   |       |       |   |-- id  'total'
+    |           |                   |           |   |       |       |   `-- FactorTail -> eps
+    |           |                   |           |   |       |       `-- ExprT
+    |           |                   |           |   |       |           |-- +  '+'
+    |           |                   |           |   |       |           |-- Factor
+    |           |                   |           |   |       |           |   |-- id  'i'
+    |           |                   |           |   |       |           |   `-- FactorTail -> eps
+    |           |                   |           |   |       |           `-- ExprT -> eps
+    |           |                   |           |   |       `-- ;  ';'
+    |           |                   |           |   `-- StmtList
+    |           |                   |           |       |-- Stmt
+    |           |                   |           |       |   `-- IdStmt
+    |           |                   |           |       |       |-- id  'i'
+    |           |                   |           |       |       |-- IdTail
+    |           |                   |           |       |       |   |-- Access -> eps
+    |           |                   |           |       |       |   |-- meindalo  'meindalo'
+    |           |                   |           |       |       |   `-- Expr
+    |           |                   |           |       |       |       |-- Factor
+    |           |                   |           |       |       |       |   |-- id  'i'
+    |           |                   |           |       |       |       |   `-- FactorTail -> eps
+    |           |                   |           |       |       |       `-- ExprT
+    |           |                   |           |       |       |           |-- +  '+'
+    |           |                   |           |       |       |           |-- Factor
+    |           |                   |           |       |       |           |   `-- num  '1'
+    |           |                   |           |       |       |           `-- ExprT -> eps
+    |           |                   |           |       |       `-- ;  ';'
+    |           |                   |           |       `-- StmtList -> eps
+    |           |                   |           `-- khatam  'khatam'
+    |           |                   `-- StmtList
+    |           |                       |-- Stmt
+    |           |                       |   `-- Return
+    |           |                       |       |-- wapis  'wapis'
+    |           |                       |       |-- RetVal
+    |           |                       |       |   `-- Expr
+    |           |                       |       |       |-- Factor
+    |           |                       |       |       |   |-- id  'total'
+    |           |                       |       |       |   `-- FactorTail -> eps
+    |           |                       |       |       `-- ExprT -> eps
+    |           |                       |       `-- ;  ';'
+    |           |                       `-- StmtList -> eps
+    |           `-- khatam  'khatam'
+    `-- TopList
+        |-- TopDecl
+        |   |-- Type
+        |   |   `-- int32  'int32'
+        |   |-- id  'main'
+        |   `-- TopTail
+        |       |-- (  '('
+        |       |-- Params -> eps
+        |       |-- )  ')'
+        |       `-- Block
+        |           |-- shuro  'shuro'
+        |           |-- StmtList
+        |           |   |-- Stmt
+        |           |   |   `-- Decl
+        |           |   |       |-- Type
+        |           |   |       |   `-- int32  'int32'
+        |           |   |       |-- id  'result'
+        |           |   |       `-- DeclTail
+        |           |   |           `-- ;  ';'
+        |           |   `-- StmtList
+        |           |       |-- Stmt
+        |           |       |   `-- IdStmt
+        |           |       |       |-- id  'result'
+        |           |       |       |-- IdTail
+        |           |       |       |   |-- Access -> eps
+        |           |       |       |   |-- meindalo  'meindalo'
+        |           |       |       |   `-- Expr
+        |           |       |       |       |-- Factor
+        |           |       |       |       |   |-- id  'jama'
+        |           |       |       |       |   `-- FactorTail
+        |           |       |       |       |       |-- (  '('
+        |           |       |       |       |       |-- Args
+        |           |       |       |       |       |   |-- Expr
+        |           |       |       |       |       |   |   |-- Factor
+        |           |       |       |       |       |   |   |   `-- num  '10'
+        |           |       |       |       |       |   |   `-- ExprT -> eps
+        |           |       |       |       |       |   `-- ArgList -> eps
+        |           |       |       |       |       `-- )  ')'
+        |           |       |       |       `-- ExprT -> eps
+        |           |       |       `-- ;  ';'
+        |           |       `-- StmtList
+        |           |           |-- Stmt
+        |           |           |   `-- Return
+        |           |           |       |-- wapis  'wapis'
+        |           |           |       |-- RetVal
+        |           |           |       |   `-- Expr
+        |           |           |       |       |-- Factor
+        |           |           |       |       |   `-- num  '0'
+        |           |           |       |       `-- ExprT -> eps
+        |           |           |       `-- ;  ';'
+        |           |           `-- StmtList -> eps
+        |           `-- khatam  'khatam'
+        `-- TopList -> eps

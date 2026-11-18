@@ -1,0 +1,345 @@
+# CITU-TRACE v1 input=examples/output/ex3_point.tok
+STEP | STACK (top on left)                          | INPUT                                        | ACTION
+--------------------------------------------------------------------------------------------------------------------------------------------
+1    | Program $                                    | dhancha id shuro int32 id ; int32 id ; kh... | 1: Program -> TopList
+2    | TopList $                                    | dhancha id shuro int32 id ; int32 id ; kh... | 2: TopList -> TopDecl TopList
+3    | TopDecl TopList $                            | dhancha id shuro int32 id ; int32 id ; kh... | 6: TopDecl -> dhancha id StructTail
+4    | dhancha id StructTail TopList $              | dhancha id shuro int32 id ; int32 id ; kh... | match 'dhancha'
+5    | id StructTail TopList $                      | id shuro int32 id ; int32 id ; khatam ; d... | match 'Point'
+6    | StructTail TopList $                         | shuro int32 id ; int32 id ; khatam ; dhan... | 9: StructTail -> shuro FieldList khatam ;
+7    | shuro FieldList khatam ; TopList $           | shuro int32 id ; int32 id ; khatam ; dhan... | match 'shuro'
+8    | FieldList khatam ; TopList $                 | int32 id ; int32 id ; khatam ; dhancha id... | 11: FieldList -> Type id DeclTail FieldList
+9    | Type id DeclTail FieldList khatam ; TopLi... | int32 id ; int32 id ; khatam ; dhancha id... | 33: Type -> int32
+10   | int32 id DeclTail FieldList khatam ; TopL... | int32 id ; int32 id ; khatam ; dhancha id... | match 'int32'
+11   | id DeclTail FieldList khatam ; TopList $     | id ; int32 id ; khatam ; dhancha id id ; ... | match 'x'
+12   | DeclTail FieldList khatam ; TopList $        | ; int32 id ; khatam ; dhancha id id ; int... | 31: DeclTail -> ;
+13   | ; FieldList khatam ; TopList $               | ; int32 id ; khatam ; dhancha id id ; int... | match ';'
+14   | FieldList khatam ; TopList $                 | int32 id ; khatam ; dhancha id id ; int32... | 11: FieldList -> Type id DeclTail FieldList
+15   | Type id DeclTail FieldList khatam ; TopLi... | int32 id ; khatam ; dhancha id id ; int32... | 33: Type -> int32
+16   | int32 id DeclTail FieldList khatam ; TopL... | int32 id ; khatam ; dhancha id id ; int32... | match 'int32'
+17   | id DeclTail FieldList khatam ; TopList $     | id ; khatam ; dhancha id id ; int32 id ( ... | match 'y'
+18   | DeclTail FieldList khatam ; TopList $        | ; khatam ; dhancha id id ; int32 id ( int... | 31: DeclTail -> ;
+19   | ; FieldList khatam ; TopList $               | ; khatam ; dhancha id id ; int32 id ( int... | match ';'
+20   | FieldList khatam ; TopList $                 | khatam ; dhancha id id ; int32 id ( int32... | 12: FieldList -> eps
+21   | khatam ; TopList $                           | khatam ; dhancha id id ; int32 id ( int32... | match 'khatam'
+22   | ; TopList $                                  | ; dhancha id id ; int32 id ( int32 id , i... | match ';'
+23   | TopList $                                    | dhancha id id ; int32 id ( int32 id , int... | 2: TopList -> TopDecl TopList
+24   | TopDecl TopList $                            | dhancha id id ; int32 id ( int32 id , int... | 6: TopDecl -> dhancha id StructTail
+25   | dhancha id StructTail TopList $              | dhancha id id ; int32 id ( int32 id , int... | match 'dhancha'
+26   | id StructTail TopList $                      | id id ; int32 id ( int32 id , int32 id ) ... | match 'Point'
+27   | StructTail TopList $                         | id ; int32 id ( int32 id , int32 id ) shu... | 10: StructTail -> id ;
+28   | id ; TopList $                               | id ; int32 id ( int32 id , int32 id ) shu... | match 'origin'
+29   | ; TopList $                                  | ; int32 id ( int32 id , int32 id ) shuro ... | match ';'
+30   | TopList $                                    | int32 id ( int32 id , int32 id ) shuro ag... | 2: TopList -> TopDecl TopList
+31   | TopDecl TopList $                            | int32 id ( int32 id , int32 id ) shuro ag... | 4: TopDecl -> Type id TopTail
+32   | Type id TopTail TopList $                    | int32 id ( int32 id , int32 id ) shuro ag... | 33: Type -> int32
+33   | int32 id TopTail TopList $                   | int32 id ( int32 id , int32 id ) shuro ag... | match 'int32'
+34   | id TopTail TopList $                         | id ( int32 id , int32 id ) shuro agar ( i... | match 'farq'
+35   | TopTail TopList $                            | ( int32 id , int32 id ) shuro agar ( id >... | 7: TopTail -> ( Params ) Block
+36   | ( Params ) Block TopList $                   | ( int32 id , int32 id ) shuro agar ( id >... | match '('
+37   | Params ) Block TopList $                     | int32 id , int32 id ) shuro agar ( id > i... | 13: Params -> Param ParamList
+38   | Param ParamList ) Block TopList $            | int32 id , int32 id ) shuro agar ( id > i... | 17: Param -> Type id
+39   | Type id ParamList ) Block TopList $          | int32 id , int32 id ) shuro agar ( id > i... | 33: Type -> int32
+40   | int32 id ParamList ) Block TopList $         | int32 id , int32 id ) shuro agar ( id > i... | match 'int32'
+41   | id ParamList ) Block TopList $               | id , int32 id ) shuro agar ( id > id ) sh... | match 'a'
+42   | ParamList ) Block TopList $                  | , int32 id ) shuro agar ( id > id ) shuro... | 15: ParamList -> , Param ParamList
+43   | , Param ParamList ) Block TopList $          | , int32 id ) shuro agar ( id > id ) shuro... | match ','
+44   | Param ParamList ) Block TopList $            | int32 id ) shuro agar ( id > id ) shuro w... | 17: Param -> Type id
+45   | Type id ParamList ) Block TopList $          | int32 id ) shuro agar ( id > id ) shuro w... | 33: Type -> int32
+46   | int32 id ParamList ) Block TopList $         | int32 id ) shuro agar ( id > id ) shuro w... | match 'int32'
+47   | id ParamList ) Block TopList $               | id ) shuro agar ( id > id ) shuro wapis i... | match 'b'
+48   | ParamList ) Block TopList $                  | ) shuro agar ( id > id ) shuro wapis id -... | 16: ParamList -> eps
+49   | ) Block TopList $                            | ) shuro agar ( id > id ) shuro wapis id -... | match ')'
+50   | Block TopList $                              | shuro agar ( id > id ) shuro wapis id - i... | 18: Block -> shuro StmtList khatam
+51   | shuro StmtList khatam TopList $              | shuro agar ( id > id ) shuro wapis id - i... | match 'shuro'
+52   | StmtList khatam TopList $                    | agar ( id > id ) shuro wapis id - id ; kh... | 19: StmtList -> Stmt StmtList
+53   | Stmt StmtList khatam TopList $               | agar ( id > id ) shuro wapis id - id ; kh... | 23: Stmt -> If
+54   | If StmtList khatam TopList $                 | agar ( id > id ) shuro wapis id - id ; kh... | 39: If -> agar ( Cond ) Block Else
+55   | agar ( Cond ) Block Else StmtList khatam ... | agar ( id > id ) shuro wapis id - id ; kh... | match 'agar'
+56   | ( Cond ) Block Else StmtList khatam TopLi... | ( id > id ) shuro wapis id - id ; khatam ... | match '('
+57   | Cond ) Block Else StmtList khatam TopList $  | id > id ) shuro wapis id - id ; khatam ma... | 52: Cond -> Expr Rel Expr
+58   | Expr Rel Expr ) Block Else StmtList khata... | id > id ) shuro wapis id - id ; khatam ma... | 56: Expr -> Factor ExprT
+59   | Factor ExprT Rel Expr ) Block Else StmtLi... | id > id ) shuro wapis id - id ; khatam ma... | 60: Factor -> id FactorTail
+60   | id FactorTail ExprT Rel Expr ) Block Else... | id > id ) shuro wapis id - id ; khatam ma... | match 'a'
+61   | FactorTail ExprT Rel Expr ) Block Else St... | > id ) shuro wapis id - id ; khatam magar... | 66: FactorTail -> eps
+62   | ExprT Rel Expr ) Block Else StmtList khat... | > id ) shuro wapis id - id ; khatam magar... | 59: ExprT -> eps
+63   | Rel Expr ) Block Else StmtList khatam Top... | > id ) shuro wapis id - id ; khatam magar... | 54: Rel -> >
+64   | > Expr ) Block Else StmtList khatam TopLi... | > id ) shuro wapis id - id ; khatam magar... | match '>'
+65   | Expr ) Block Else StmtList khatam TopList $  | id ) shuro wapis id - id ; khatam magar s... | 56: Expr -> Factor ExprT
+66   | Factor ExprT ) Block Else StmtList khatam... | id ) shuro wapis id - id ; khatam magar s... | 60: Factor -> id FactorTail
+67   | id FactorTail ExprT ) Block Else StmtList... | id ) shuro wapis id - id ; khatam magar s... | match 'b'
+68   | FactorTail ExprT ) Block Else StmtList kh... | ) shuro wapis id - id ; khatam magar shur... | 66: FactorTail -> eps
+69   | ExprT ) Block Else StmtList khatam TopLis... | ) shuro wapis id - id ; khatam magar shur... | 59: ExprT -> eps
+70   | ) Block Else StmtList khatam TopList $       | ) shuro wapis id - id ; khatam magar shur... | match ')'
+71   | Block Else StmtList khatam TopList $         | shuro wapis id - id ; khatam magar shuro ... | 18: Block -> shuro StmtList khatam
+72   | shuro StmtList khatam Else StmtList khata... | shuro wapis id - id ; khatam magar shuro ... | match 'shuro'
+73   | StmtList khatam Else StmtList khatam TopL... | wapis id - id ; khatam magar shuro wapis ... | 19: StmtList -> Stmt StmtList
+74   | Stmt StmtList khatam Else StmtList khatam... | wapis id - id ; khatam magar shuro wapis ... | 25: Stmt -> Return
+75   | Return StmtList khatam Else StmtList khat... | wapis id - id ; khatam magar shuro wapis ... | 43: Return -> wapis RetVal ;
+76   | wapis RetVal ; StmtList khatam Else StmtL... | wapis id - id ; khatam magar shuro wapis ... | match 'wapis'
+77   | RetVal ; StmtList khatam Else StmtList kh... | id - id ; khatam magar shuro wapis id - i... | 44: RetVal -> Expr
+78   | Expr ; StmtList khatam Else StmtList khat... | id - id ; khatam magar shuro wapis id - i... | 56: Expr -> Factor ExprT
+79   | Factor ExprT ; StmtList khatam Else StmtL... | id - id ; khatam magar shuro wapis id - i... | 60: Factor -> id FactorTail
+80   | id FactorTail ExprT ; StmtList khatam Els... | id - id ; khatam magar shuro wapis id - i... | match 'a'
+81   | FactorTail ExprT ; StmtList khatam Else S... | - id ; khatam magar shuro wapis id - id ;... | 66: FactorTail -> eps
+82   | ExprT ; StmtList khatam Else StmtList kha... | - id ; khatam magar shuro wapis id - id ;... | 58: ExprT -> - Factor ExprT
+83   | - Factor ExprT ; StmtList khatam Else Stm... | - id ; khatam magar shuro wapis id - id ;... | match '-'
+84   | Factor ExprT ; StmtList khatam Else StmtL... | id ; khatam magar shuro wapis id - id ; k... | 60: Factor -> id FactorTail
+85   | id FactorTail ExprT ; StmtList khatam Els... | id ; khatam magar shuro wapis id - id ; k... | match 'b'
+86   | FactorTail ExprT ; StmtList khatam Else S... | ; khatam magar shuro wapis id - id ; khat... | 66: FactorTail -> eps
+87   | ExprT ; StmtList khatam Else StmtList kha... | ; khatam magar shuro wapis id - id ; khat... | 59: ExprT -> eps
+88   | ; StmtList khatam Else StmtList khatam To... | ; khatam magar shuro wapis id - id ; khat... | match ';'
+89   | StmtList khatam Else StmtList khatam TopL... | khatam magar shuro wapis id - id ; khatam... | 20: StmtList -> eps
+90   | khatam Else StmtList khatam TopList $        | khatam magar shuro wapis id - id ; khatam... | match 'khatam'
+91   | Else StmtList khatam TopList $               | magar shuro wapis id - id ; khatam khatam... | 40: Else -> magar Block
+92   | magar Block StmtList khatam TopList $        | magar shuro wapis id - id ; khatam khatam... | match 'magar'
+93   | Block StmtList khatam TopList $              | shuro wapis id - id ; khatam khatam int32... | 18: Block -> shuro StmtList khatam
+94   | shuro StmtList khatam StmtList khatam Top... | shuro wapis id - id ; khatam khatam int32... | match 'shuro'
+95   | StmtList khatam StmtList khatam TopList $    | wapis id - id ; khatam khatam int32 id ( ... | 19: StmtList -> Stmt StmtList
+96   | Stmt StmtList khatam StmtList khatam TopL... | wapis id - id ; khatam khatam int32 id ( ... | 25: Stmt -> Return
+97   | Return StmtList khatam StmtList khatam To... | wapis id - id ; khatam khatam int32 id ( ... | 43: Return -> wapis RetVal ;
+98   | wapis RetVal ; StmtList khatam StmtList k... | wapis id - id ; khatam khatam int32 id ( ... | match 'wapis'
+99   | RetVal ; StmtList khatam StmtList khatam ... | id - id ; khatam khatam int32 id ( ) shur... | 44: RetVal -> Expr
+100  | Expr ; StmtList khatam StmtList khatam To... | id - id ; khatam khatam int32 id ( ) shur... | 56: Expr -> Factor ExprT
+101  | Factor ExprT ; StmtList khatam StmtList k... | id - id ; khatam khatam int32 id ( ) shur... | 60: Factor -> id FactorTail
+102  | id FactorTail ExprT ; StmtList khatam Stm... | id - id ; khatam khatam int32 id ( ) shur... | match 'b'
+103  | FactorTail ExprT ; StmtList khatam StmtLi... | - id ; khatam khatam int32 id ( ) shuro d... | 66: FactorTail -> eps
+104  | ExprT ; StmtList khatam StmtList khatam T... | - id ; khatam khatam int32 id ( ) shuro d... | 58: ExprT -> - Factor ExprT
+105  | - Factor ExprT ; StmtList khatam StmtList... | - id ; khatam khatam int32 id ( ) shuro d... | match '-'
+106  | Factor ExprT ; StmtList khatam StmtList k... | id ; khatam khatam int32 id ( ) shuro dha... | 60: Factor -> id FactorTail
+107  | id FactorTail ExprT ; StmtList khatam Stm... | id ; khatam khatam int32 id ( ) shuro dha... | match 'a'
+108  | FactorTail ExprT ; StmtList khatam StmtLi... | ; khatam khatam int32 id ( ) shuro dhanch... | 66: FactorTail -> eps
+109  | ExprT ; StmtList khatam StmtList khatam T... | ; khatam khatam int32 id ( ) shuro dhanch... | 59: ExprT -> eps
+110  | ; StmtList khatam StmtList khatam TopList $  | ; khatam khatam int32 id ( ) shuro dhanch... | match ';'
+111  | StmtList khatam StmtList khatam TopList $    | khatam khatam int32 id ( ) shuro dhancha ... | 20: StmtList -> eps
+112  | khatam StmtList khatam TopList $             | khatam khatam int32 id ( ) shuro dhancha ... | match 'khatam'
+113  | StmtList khatam TopList $                    | khatam int32 id ( ) shuro dhancha id id ;... | 20: StmtList -> eps
+114  | khatam TopList $                             | khatam int32 id ( ) shuro dhancha id id ;... | match 'khatam'
+115  | TopList $                                    | int32 id ( ) shuro dhancha id id ; float ... | 2: TopList -> TopDecl TopList
+116  | TopDecl TopList $                            | int32 id ( ) shuro dhancha id id ; float ... | 4: TopDecl -> Type id TopTail
+117  | Type id TopTail TopList $                    | int32 id ( ) shuro dhancha id id ; float ... | 33: Type -> int32
+118  | int32 id TopTail TopList $                   | int32 id ( ) shuro dhancha id id ; float ... | match 'int32'
+119  | id TopTail TopList $                         | id ( ) shuro dhancha id id ; float id ; c... | match 'main'
+120  | TopTail TopList $                            | ( ) shuro dhancha id id ; float id ; char... | 7: TopTail -> ( Params ) Block
+121  | ( Params ) Block TopList $                   | ( ) shuro dhancha id id ; float id ; char... | match '('
+122  | Params ) Block TopList $                     | ) shuro dhancha id id ; float id ; char i... | 14: Params -> eps
+123  | ) Block TopList $                            | ) shuro dhancha id id ; float id ; char i... | match ')'
+124  | Block TopList $                              | shuro dhancha id id ; float id ; char id ... | 18: Block -> shuro StmtList khatam
+125  | shuro StmtList khatam TopList $              | shuro dhancha id id ; float id ; char id ... | match 'shuro'
+126  | StmtList khatam TopList $                    | dhancha id id ; float id ; char id ; int3... | 19: StmtList -> Stmt StmtList
+127  | Stmt StmtList khatam TopList $               | dhancha id id ; float id ; char id ; int3... | 21: Stmt -> Decl
+128  | Decl StmtList khatam TopList $               | dhancha id id ; float id ; char id ; int3... | 29: Decl -> dhancha id id ;
+129  | dhancha id id ; StmtList khatam TopList $    | dhancha id id ; float id ; char id ; int3... | match 'dhancha'
+130  | id id ; StmtList khatam TopList $            | id id ; float id ; char id ; int32 id ; i... | match 'Point'
+131  | id ; StmtList khatam TopList $               | id ; float id ; char id ; int32 id ; id .... | match 'p'
+132  | ; StmtList khatam TopList $                  | ; float id ; char id ; int32 id ; id . id... | match ';'
+133  | StmtList khatam TopList $                    | float id ; char id ; int32 id ; id . id m... | 19: StmtList -> Stmt StmtList
+134  | Stmt StmtList khatam TopList $               | float id ; char id ; int32 id ; id . id m... | 21: Stmt -> Decl
+135  | Decl StmtList khatam TopList $               | float id ; char id ; int32 id ; id . id m... | 28: Decl -> Type id DeclTail
+136  | Type id DeclTail StmtList khatam TopList $   | float id ; char id ; int32 id ; id . id m... | 36: Type -> float
+137  | float id DeclTail StmtList khatam TopList $  | float id ; char id ; int32 id ; id . id m... | match 'float'
+138  | id DeclTail StmtList khatam TopList $        | id ; char id ; int32 id ; id . id meindal... | match 'speed'
+139  | DeclTail StmtList khatam TopList $           | ; char id ; int32 id ; id . id meindalo n... | 31: DeclTail -> ;
+140  | ; StmtList khatam TopList $                  | ; char id ; int32 id ; id . id meindalo n... | match ';'
+141  | StmtList khatam TopList $                    | char id ; int32 id ; id . id meindalo num... | 19: StmtList -> Stmt StmtList
+142  | Stmt StmtList khatam TopList $               | char id ; int32 id ; id . id meindalo num... | 21: Stmt -> Decl
+143  | Decl StmtList khatam TopList $               | char id ; int32 id ; id . id meindalo num... | 28: Decl -> Type id DeclTail
+144  | Type id DeclTail StmtList khatam TopList $   | char id ; int32 id ; id . id meindalo num... | 37: Type -> char
+145  | char id DeclTail StmtList khatam TopList $   | char id ; int32 id ; id . id meindalo num... | match 'char'
+146  | id DeclTail StmtList khatam TopList $        | id ; int32 id ; id . id meindalo num ; id... | match 'grade'
+147  | DeclTail StmtList khatam TopList $           | ; int32 id ; id . id meindalo num ; id . ... | 31: DeclTail -> ;
+148  | ; StmtList khatam TopList $                  | ; int32 id ; id . id meindalo num ; id . ... | match ';'
+149  | StmtList khatam TopList $                    | int32 id ; id . id meindalo num ; id . id... | 19: StmtList -> Stmt StmtList
+150  | Stmt StmtList khatam TopList $               | int32 id ; id . id meindalo num ; id . id... | 21: Stmt -> Decl
+151  | Decl StmtList khatam TopList $               | int32 id ; id . id meindalo num ; id . id... | 28: Decl -> Type id DeclTail
+152  | Type id DeclTail StmtList khatam TopList $   | int32 id ; id . id meindalo num ; id . id... | 33: Type -> int32
+153  | int32 id DeclTail StmtList khatam TopList $  | int32 id ; id . id meindalo num ; id . id... | match 'int32'
+154  | id DeclTail StmtList khatam TopList $        | id ; id . id meindalo num ; id . id meind... | match 'steps'
+155  | DeclTail StmtList khatam TopList $           | ; id . id meindalo num ; id . id meindalo... | 31: DeclTail -> ;
+156  | ; StmtList khatam TopList $                  | ; id . id meindalo num ; id . id meindalo... | match ';'
+157  | StmtList khatam TopList $                    | id . id meindalo num ; id . id meindalo n... | 19: StmtList -> Stmt StmtList
+158  | Stmt StmtList khatam TopList $               | id . id meindalo num ; id . id meindalo n... | 26: Stmt -> IdStmt
+159  | IdStmt StmtList khatam TopList $             | id . id meindalo num ; id . id meindalo n... | 46: IdStmt -> id IdTail ;
+160  | id IdTail ; StmtList khatam TopList $        | id . id meindalo num ; id . id meindalo n... | match 'p'
+161  | IdTail ; StmtList khatam TopList $           | . id meindalo num ; id . id meindalo num ... | 48: IdTail -> Access meindalo Expr
+162  | Access meindalo Expr ; StmtList khatam To... | . id meindalo num ; id . id meindalo num ... | 50: Access -> . id
+163  | . id meindalo Expr ; StmtList khatam TopL... | . id meindalo num ; id . id meindalo num ... | match '.'
+164  | id meindalo Expr ; StmtList khatam TopLis... | id meindalo num ; id . id meindalo num ; ... | match 'x'
+165  | meindalo Expr ; StmtList khatam TopList $    | meindalo num ; id . id meindalo num ; id ... | match 'meindalo'
+166  | Expr ; StmtList khatam TopList $             | num ; id . id meindalo num ; id meindalo ... | 56: Expr -> Factor ExprT
+167  | Factor ExprT ; StmtList khatam TopList $     | num ; id . id meindalo num ; id meindalo ... | 61: Factor -> num
+168  | num ExprT ; StmtList khatam TopList $        | num ; id . id meindalo num ; id meindalo ... | match '3'
+169  | ExprT ; StmtList khatam TopList $            | ; id . id meindalo num ; id meindalo num ... | 59: ExprT -> eps
+170  | ; StmtList khatam TopList $                  | ; id . id meindalo num ; id meindalo num ... | match ';'
+171  | StmtList khatam TopList $                    | id . id meindalo num ; id meindalo num ; ... | 19: StmtList -> Stmt StmtList
+172  | Stmt StmtList khatam TopList $               | id . id meindalo num ; id meindalo num ; ... | 26: Stmt -> IdStmt
+173  | IdStmt StmtList khatam TopList $             | id . id meindalo num ; id meindalo num ; ... | 46: IdStmt -> id IdTail ;
+174  | id IdTail ; StmtList khatam TopList $        | id . id meindalo num ; id meindalo num ; ... | match 'p'
+175  | IdTail ; StmtList khatam TopList $           | . id meindalo num ; id meindalo num ; jab... | 48: IdTail -> Access meindalo Expr
+176  | Access meindalo Expr ; StmtList khatam To... | . id meindalo num ; id meindalo num ; jab... | 50: Access -> . id
+177  | . id meindalo Expr ; StmtList khatam TopL... | . id meindalo num ; id meindalo num ; jab... | match '.'
+178  | id meindalo Expr ; StmtList khatam TopLis... | id meindalo num ; id meindalo num ; jabta... | match 'y'
+179  | meindalo Expr ; StmtList khatam TopList $    | meindalo num ; id meindalo num ; jabtak (... | match 'meindalo'
+180  | Expr ; StmtList khatam TopList $             | num ; id meindalo num ; jabtak ( num = nu... | 56: Expr -> Factor ExprT
+181  | Factor ExprT ; StmtList khatam TopList $     | num ; id meindalo num ; jabtak ( num = nu... | 61: Factor -> num
+182  | num ExprT ; StmtList khatam TopList $        | num ; id meindalo num ; jabtak ( num = nu... | match '7'
+183  | ExprT ; StmtList khatam TopList $            | ; id meindalo num ; jabtak ( num = num ) ... | 59: ExprT -> eps
+184  | ; StmtList khatam TopList $                  | ; id meindalo num ; jabtak ( num = num ) ... | match ';'
+185  | StmtList khatam TopList $                    | id meindalo num ; jabtak ( num = num ) sh... | 19: StmtList -> Stmt StmtList
+186  | Stmt StmtList khatam TopList $               | id meindalo num ; jabtak ( num = num ) sh... | 26: Stmt -> IdStmt
+187  | IdStmt StmtList khatam TopList $             | id meindalo num ; jabtak ( num = num ) sh... | 46: IdStmt -> id IdTail ;
+188  | id IdTail ; StmtList khatam TopList $        | id meindalo num ; jabtak ( num = num ) sh... | match 'steps'
+189  | IdTail ; StmtList khatam TopList $           | meindalo num ; jabtak ( num = num ) shuro... | 48: IdTail -> Access meindalo Expr
+190  | Access meindalo Expr ; StmtList khatam To... | meindalo num ; jabtak ( num = num ) shuro... | 51: Access -> eps
+191  | meindalo Expr ; StmtList khatam TopList $    | meindalo num ; jabtak ( num = num ) shuro... | match 'meindalo'
+192  | Expr ; StmtList khatam TopList $             | num ; jabtak ( num = num ) shuro id . id ... | 56: Expr -> Factor ExprT
+193  | Factor ExprT ; StmtList khatam TopList $     | num ; jabtak ( num = num ) shuro id . id ... | 61: Factor -> num
+194  | num ExprT ; StmtList khatam TopList $        | num ; jabtak ( num = num ) shuro id . id ... | match '0'
+195  | ExprT ; StmtList khatam TopList $            | ; jabtak ( num = num ) shuro id . id mein... | 59: ExprT -> eps
+196  | ; StmtList khatam TopList $                  | ; jabtak ( num = num ) shuro id . id mein... | match ';'
+197  | StmtList khatam TopList $                    | jabtak ( num = num ) shuro id . id meinda... | 19: StmtList -> Stmt StmtList
+198  | Stmt StmtList khatam TopList $               | jabtak ( num = num ) shuro id . id meinda... | 22: Stmt -> While
+199  | While StmtList khatam TopList $              | jabtak ( num = num ) shuro id . id meinda... | 38: While -> jabtak ( Cond ) Block
+200  | jabtak ( Cond ) Block StmtList khatam Top... | jabtak ( num = num ) shuro id . id meinda... | match 'jabtak'
+201  | ( Cond ) Block StmtList khatam TopList $     | ( num = num ) shuro id . id meindalo id .... | match '('
+202  | Cond ) Block StmtList khatam TopList $       | num = num ) shuro id . id meindalo id . i... | 52: Cond -> Expr Rel Expr
+203  | Expr Rel Expr ) Block StmtList khatam Top... | num = num ) shuro id . id meindalo id . i... | 56: Expr -> Factor ExprT
+204  | Factor ExprT Rel Expr ) Block StmtList kh... | num = num ) shuro id . id meindalo id . i... | 61: Factor -> num
+205  | num ExprT Rel Expr ) Block StmtList khata... | num = num ) shuro id . id meindalo id . i... | match '1'
+206  | ExprT Rel Expr ) Block StmtList khatam To... | = num ) shuro id . id meindalo id . id + ... | 59: ExprT -> eps
+207  | Rel Expr ) Block StmtList khatam TopList $   | = num ) shuro id . id meindalo id . id + ... | 55: Rel -> =
+208  | = Expr ) Block StmtList khatam TopList $     | = num ) shuro id . id meindalo id . id + ... | match '='
+209  | Expr ) Block StmtList khatam TopList $       | num ) shuro id . id meindalo id . id + nu... | 56: Expr -> Factor ExprT
+210  | Factor ExprT ) Block StmtList khatam TopL... | num ) shuro id . id meindalo id . id + nu... | 61: Factor -> num
+211  | num ExprT ) Block StmtList khatam TopList $  | num ) shuro id . id meindalo id . id + nu... | match '1'
+212  | ExprT ) Block StmtList khatam TopList $      | ) shuro id . id meindalo id . id + num ; ... | 59: ExprT -> eps
+213  | ) Block StmtList khatam TopList $            | ) shuro id . id meindalo id . id + num ; ... | match ')'
+214  | Block StmtList khatam TopList $              | shuro id . id meindalo id . id + num ; id... | 18: Block -> shuro StmtList khatam
+215  | shuro StmtList khatam StmtList khatam Top... | shuro id . id meindalo id . id + num ; id... | match 'shuro'
+216  | StmtList khatam StmtList khatam TopList $    | id . id meindalo id . id + num ; id meind... | 19: StmtList -> Stmt StmtList
+217  | Stmt StmtList khatam StmtList khatam TopL... | id . id meindalo id . id + num ; id meind... | 26: Stmt -> IdStmt
+218  | IdStmt StmtList khatam StmtList khatam To... | id . id meindalo id . id + num ; id meind... | 46: IdStmt -> id IdTail ;
+219  | id IdTail ; StmtList khatam StmtList khat... | id . id meindalo id . id + num ; id meind... | match 'p'
+220  | IdTail ; StmtList khatam StmtList khatam ... | . id meindalo id . id + num ; id meindalo... | 48: IdTail -> Access meindalo Expr
+221  | Access meindalo Expr ; StmtList khatam St... | . id meindalo id . id + num ; id meindalo... | 50: Access -> . id
+222  | . id meindalo Expr ; StmtList khatam Stmt... | . id meindalo id . id + num ; id meindalo... | match '.'
+223  | id meindalo Expr ; StmtList khatam StmtLi... | id meindalo id . id + num ; id meindalo i... | match 'x'
+224  | meindalo Expr ; StmtList khatam StmtList ... | meindalo id . id + num ; id meindalo id +... | match 'meindalo'
+225  | Expr ; StmtList khatam StmtList khatam To... | id . id + num ; id meindalo id + num ; ag... | 56: Expr -> Factor ExprT
+226  | Factor ExprT ; StmtList khatam StmtList k... | id . id + num ; id meindalo id + num ; ag... | 60: Factor -> id FactorTail
+227  | id FactorTail ExprT ; StmtList khatam Stm... | id . id + num ; id meindalo id + num ; ag... | match 'p'
+228  | FactorTail ExprT ; StmtList khatam StmtLi... | . id + num ; id meindalo id + num ; agar ... | 65: FactorTail -> . id
+229  | . id ExprT ; StmtList khatam StmtList kha... | . id + num ; id meindalo id + num ; agar ... | match '.'
+230  | id ExprT ; StmtList khatam StmtList khata... | id + num ; id meindalo id + num ; agar ( ... | match 'x'
+231  | ExprT ; StmtList khatam StmtList khatam T... | + num ; id meindalo id + num ; agar ( id ... | 57: ExprT -> + Factor ExprT
+232  | + Factor ExprT ; StmtList khatam StmtList... | + num ; id meindalo id + num ; agar ( id ... | match '+'
+233  | Factor ExprT ; StmtList khatam StmtList k... | num ; id meindalo id + num ; agar ( id . ... | 61: Factor -> num
+234  | num ExprT ; StmtList khatam StmtList khat... | num ; id meindalo id + num ; agar ( id . ... | match '1'
+235  | ExprT ; StmtList khatam StmtList khatam T... | ; id meindalo id + num ; agar ( id . id =... | 59: ExprT -> eps
+236  | ; StmtList khatam StmtList khatam TopList $  | ; id meindalo id + num ; agar ( id . id =... | match ';'
+237  | StmtList khatam StmtList khatam TopList $    | id meindalo id + num ; agar ( id . id = i... | 19: StmtList -> Stmt StmtList
+238  | Stmt StmtList khatam StmtList khatam TopL... | id meindalo id + num ; agar ( id . id = i... | 26: Stmt -> IdStmt
+239  | IdStmt StmtList khatam StmtList khatam To... | id meindalo id + num ; agar ( id . id = i... | 46: IdStmt -> id IdTail ;
+240  | id IdTail ; StmtList khatam StmtList khat... | id meindalo id + num ; agar ( id . id = i... | match 'steps'
+241  | IdTail ; StmtList khatam StmtList khatam ... | meindalo id + num ; agar ( id . id = id .... | 48: IdTail -> Access meindalo Expr
+242  | Access meindalo Expr ; StmtList khatam St... | meindalo id + num ; agar ( id . id = id .... | 51: Access -> eps
+243  | meindalo Expr ; StmtList khatam StmtList ... | meindalo id + num ; agar ( id . id = id .... | match 'meindalo'
+244  | Expr ; StmtList khatam StmtList khatam To... | id + num ; agar ( id . id = id . id ) shu... | 56: Expr -> Factor ExprT
+245  | Factor ExprT ; StmtList khatam StmtList k... | id + num ; agar ( id . id = id . id ) shu... | 60: Factor -> id FactorTail
+246  | id FactorTail ExprT ; StmtList khatam Stm... | id + num ; agar ( id . id = id . id ) shu... | match 'steps'
+247  | FactorTail ExprT ; StmtList khatam StmtLi... | + num ; agar ( id . id = id . id ) shuro ... | 66: FactorTail -> eps
+248  | ExprT ; StmtList khatam StmtList khatam T... | + num ; agar ( id . id = id . id ) shuro ... | 57: ExprT -> + Factor ExprT
+249  | + Factor ExprT ; StmtList khatam StmtList... | + num ; agar ( id . id = id . id ) shuro ... | match '+'
+250  | Factor ExprT ; StmtList khatam StmtList k... | num ; agar ( id . id = id . id ) shuro ni... | 61: Factor -> num
+251  | num ExprT ; StmtList khatam StmtList khat... | num ; agar ( id . id = id . id ) shuro ni... | match '1'
+252  | ExprT ; StmtList khatam StmtList khatam T... | ; agar ( id . id = id . id ) shuro nikal ... | 59: ExprT -> eps
+253  | ; StmtList khatam StmtList khatam TopList $  | ; agar ( id . id = id . id ) shuro nikal ... | match ';'
+254  | StmtList khatam StmtList khatam TopList $    | agar ( id . id = id . id ) shuro nikal ; ... | 19: StmtList -> Stmt StmtList
+255  | Stmt StmtList khatam StmtList khatam TopL... | agar ( id . id = id . id ) shuro nikal ; ... | 23: Stmt -> If
+256  | If StmtList khatam StmtList khatam TopLis... | agar ( id . id = id . id ) shuro nikal ; ... | 39: If -> agar ( Cond ) Block Else
+257  | agar ( Cond ) Block Else StmtList khatam ... | agar ( id . id = id . id ) shuro nikal ; ... | match 'agar'
+258  | ( Cond ) Block Else StmtList khatam StmtL... | ( id . id = id . id ) shuro nikal ; khata... | match '('
+259  | Cond ) Block Else StmtList khatam StmtLis... | id . id = id . id ) shuro nikal ; khatam ... | 52: Cond -> Expr Rel Expr
+260  | Expr Rel Expr ) Block Else StmtList khata... | id . id = id . id ) shuro nikal ; khatam ... | 56: Expr -> Factor ExprT
+261  | Factor ExprT Rel Expr ) Block Else StmtLi... | id . id = id . id ) shuro nikal ; khatam ... | 60: Factor -> id FactorTail
+262  | id FactorTail ExprT Rel Expr ) Block Else... | id . id = id . id ) shuro nikal ; khatam ... | match 'p'
+263  | FactorTail ExprT Rel Expr ) Block Else St... | . id = id . id ) shuro nikal ; khatam kha... | 65: FactorTail -> . id
+264  | . id ExprT Rel Expr ) Block Else StmtList... | . id = id . id ) shuro nikal ; khatam kha... | match '.'
+265  | id ExprT Rel Expr ) Block Else StmtList k... | id = id . id ) shuro nikal ; khatam khata... | match 'x'
+266  | ExprT Rel Expr ) Block Else StmtList khat... | = id . id ) shuro nikal ; khatam khatam i... | 59: ExprT -> eps
+267  | Rel Expr ) Block Else StmtList khatam Stm... | = id . id ) shuro nikal ; khatam khatam i... | 55: Rel -> =
+268  | = Expr ) Block Else StmtList khatam StmtL... | = id . id ) shuro nikal ; khatam khatam i... | match '='
+269  | Expr ) Block Else StmtList khatam StmtLis... | id . id ) shuro nikal ; khatam khatam id ... | 56: Expr -> Factor ExprT
+270  | Factor ExprT ) Block Else StmtList khatam... | id . id ) shuro nikal ; khatam khatam id ... | 60: Factor -> id FactorTail
+271  | id FactorTail ExprT ) Block Else StmtList... | id . id ) shuro nikal ; khatam khatam id ... | match 'p'
+272  | FactorTail ExprT ) Block Else StmtList kh... | . id ) shuro nikal ; khatam khatam id mei... | 65: FactorTail -> . id
+273  | . id ExprT ) Block Else StmtList khatam S... | . id ) shuro nikal ; khatam khatam id mei... | match '.'
+274  | id ExprT ) Block Else StmtList khatam Stm... | id ) shuro nikal ; khatam khatam id meind... | match 'y'
+275  | ExprT ) Block Else StmtList khatam StmtLi... | ) shuro nikal ; khatam khatam id meindalo... | 59: ExprT -> eps
+276  | ) Block Else StmtList khatam StmtList kha... | ) shuro nikal ; khatam khatam id meindalo... | match ')'
+277  | Block Else StmtList khatam StmtList khata... | shuro nikal ; khatam khatam id meindalo n... | 18: Block -> shuro StmtList khatam
+278  | shuro StmtList khatam Else StmtList khata... | shuro nikal ; khatam khatam id meindalo n... | match 'shuro'
+279  | StmtList khatam Else StmtList khatam Stmt... | nikal ; khatam khatam id meindalo num ; w... | 19: StmtList -> Stmt StmtList
+280  | Stmt StmtList khatam Else StmtList khatam... | nikal ; khatam khatam id meindalo num ; w... | 24: Stmt -> Break
+281  | Break StmtList khatam Else StmtList khata... | nikal ; khatam khatam id meindalo num ; w... | 42: Break -> nikal ;
+282  | nikal ; StmtList khatam Else StmtList kha... | nikal ; khatam khatam id meindalo num ; w... | match 'nikal'
+283  | ; StmtList khatam Else StmtList khatam St... | ; khatam khatam id meindalo num ; wapis i... | match ';'
+284  | StmtList khatam Else StmtList khatam Stmt... | khatam khatam id meindalo num ; wapis id ... | 20: StmtList -> eps
+285  | khatam Else StmtList khatam StmtList khat... | khatam khatam id meindalo num ; wapis id ... | match 'khatam'
+286  | Else StmtList khatam StmtList khatam TopL... | khatam id meindalo num ; wapis id ( id . ... | 41: Else -> eps
+287  | StmtList khatam StmtList khatam TopList $    | khatam id meindalo num ; wapis id ( id . ... | 20: StmtList -> eps
+288  | khatam StmtList khatam TopList $             | khatam id meindalo num ; wapis id ( id . ... | match 'khatam'
+289  | StmtList khatam TopList $                    | id meindalo num ; wapis id ( id . id , id... | 19: StmtList -> Stmt StmtList
+290  | Stmt StmtList khatam TopList $               | id meindalo num ; wapis id ( id . id , id... | 26: Stmt -> IdStmt
+291  | IdStmt StmtList khatam TopList $             | id meindalo num ; wapis id ( id . id , id... | 46: IdStmt -> id IdTail ;
+292  | id IdTail ; StmtList khatam TopList $        | id meindalo num ; wapis id ( id . id , id... | match 'speed'
+293  | IdTail ; StmtList khatam TopList $           | meindalo num ; wapis id ( id . id , id . ... | 48: IdTail -> Access meindalo Expr
+294  | Access meindalo Expr ; StmtList khatam To... | meindalo num ; wapis id ( id . id , id . ... | 51: Access -> eps
+295  | meindalo Expr ; StmtList khatam TopList $    | meindalo num ; wapis id ( id . id , id . ... | match 'meindalo'
+296  | Expr ; StmtList khatam TopList $             | num ; wapis id ( id . id , id . id ) + id... | 56: Expr -> Factor ExprT
+297  | Factor ExprT ; StmtList khatam TopList $     | num ; wapis id ( id . id , id . id ) + id... | 61: Factor -> num
+298  | num ExprT ; StmtList khatam TopList $        | num ; wapis id ( id . id , id . id ) + id... | match '2.5'
+299  | ExprT ; StmtList khatam TopList $            | ; wapis id ( id . id , id . id ) + id ; k... | 59: ExprT -> eps
+300  | ; StmtList khatam TopList $                  | ; wapis id ( id . id , id . id ) + id ; k... | match ';'
+301  | StmtList khatam TopList $                    | wapis id ( id . id , id . id ) + id ; kha... | 19: StmtList -> Stmt StmtList
+302  | Stmt StmtList khatam TopList $               | wapis id ( id . id , id . id ) + id ; kha... | 25: Stmt -> Return
+303  | Return StmtList khatam TopList $             | wapis id ( id . id , id . id ) + id ; kha... | 43: Return -> wapis RetVal ;
+304  | wapis RetVal ; StmtList khatam TopList $     | wapis id ( id . id , id . id ) + id ; kha... | match 'wapis'
+305  | RetVal ; StmtList khatam TopList $           | id ( id . id , id . id ) + id ; khatam $     | 44: RetVal -> Expr
+306  | Expr ; StmtList khatam TopList $             | id ( id . id , id . id ) + id ; khatam $     | 56: Expr -> Factor ExprT
+307  | Factor ExprT ; StmtList khatam TopList $     | id ( id . id , id . id ) + id ; khatam $     | 60: Factor -> id FactorTail
+308  | id FactorTail ExprT ; StmtList khatam Top... | id ( id . id , id . id ) + id ; khatam $     | match 'farq'
+309  | FactorTail ExprT ; StmtList khatam TopLis... | ( id . id , id . id ) + id ; khatam $        | 63: FactorTail -> ( Args )
+310  | ( Args ) ExprT ; StmtList khatam TopList $   | ( id . id , id . id ) + id ; khatam $        | match '('
+311  | Args ) ExprT ; StmtList khatam TopList $     | id . id , id . id ) + id ; khatam $          | 67: Args -> Expr ArgList
+312  | Expr ArgList ) ExprT ; StmtList khatam To... | id . id , id . id ) + id ; khatam $          | 56: Expr -> Factor ExprT
+313  | Factor ExprT ArgList ) ExprT ; StmtList k... | id . id , id . id ) + id ; khatam $          | 60: Factor -> id FactorTail
+314  | id FactorTail ExprT ArgList ) ExprT ; Stm... | id . id , id . id ) + id ; khatam $          | match 'p'
+315  | FactorTail ExprT ArgList ) ExprT ; StmtLi... | . id , id . id ) + id ; khatam $             | 65: FactorTail -> . id
+316  | . id ExprT ArgList ) ExprT ; StmtList kha... | . id , id . id ) + id ; khatam $             | match '.'
+317  | id ExprT ArgList ) ExprT ; StmtList khata... | id , id . id ) + id ; khatam $               | match 'x'
+318  | ExprT ArgList ) ExprT ; StmtList khatam T... | , id . id ) + id ; khatam $                  | 59: ExprT -> eps
+319  | ArgList ) ExprT ; StmtList khatam TopList $  | , id . id ) + id ; khatam $                  | 69: ArgList -> , Expr ArgList
+320  | , Expr ArgList ) ExprT ; StmtList khatam ... | , id . id ) + id ; khatam $                  | match ','
+321  | Expr ArgList ) ExprT ; StmtList khatam To... | id . id ) + id ; khatam $                    | 56: Expr -> Factor ExprT
+322  | Factor ExprT ArgList ) ExprT ; StmtList k... | id . id ) + id ; khatam $                    | 60: Factor -> id FactorTail
+323  | id FactorTail ExprT ArgList ) ExprT ; Stm... | id . id ) + id ; khatam $                    | match 'origin'
+324  | FactorTail ExprT ArgList ) ExprT ; StmtLi... | . id ) + id ; khatam $                       | 65: FactorTail -> . id
+325  | . id ExprT ArgList ) ExprT ; StmtList kha... | . id ) + id ; khatam $                       | match '.'
+326  | id ExprT ArgList ) ExprT ; StmtList khata... | id ) + id ; khatam $                         | match 'y'
+327  | ExprT ArgList ) ExprT ; StmtList khatam T... | ) + id ; khatam $                            | 59: ExprT -> eps
+328  | ArgList ) ExprT ; StmtList khatam TopList $  | ) + id ; khatam $                            | 70: ArgList -> eps
+329  | ) ExprT ; StmtList khatam TopList $          | ) + id ; khatam $                            | match ')'
+330  | ExprT ; StmtList khatam TopList $            | + id ; khatam $                              | 57: ExprT -> + Factor ExprT
+331  | + Factor ExprT ; StmtList khatam TopList $   | + id ; khatam $                              | match '+'
+332  | Factor ExprT ; StmtList khatam TopList $     | id ; khatam $                                | 60: Factor -> id FactorTail
+333  | id FactorTail ExprT ; StmtList khatam Top... | id ; khatam $                                | match 'steps'
+334  | FactorTail ExprT ; StmtList khatam TopLis... | ; khatam $                                   | 66: FactorTail -> eps
+335  | ExprT ; StmtList khatam TopList $            | ; khatam $                                   | 59: ExprT -> eps
+336  | ; StmtList khatam TopList $                  | ; khatam $                                   | match ';'
+337  | StmtList khatam TopList $                    | khatam $                                     | 20: StmtList -> eps
+338  | khatam TopList $                             | khatam $                                     | match 'khatam'
+339  | TopList $                                    | $                                            | 3: TopList -> eps
+340  | $                                            | $                                            | ACCEPT
+
+ACCEPTED after 340 steps

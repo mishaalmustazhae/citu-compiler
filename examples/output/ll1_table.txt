@@ -1,0 +1,176 @@
+CITU GRAMMAR (numbered productions)
+===================================
+  1. Program -> TopList
+  2. TopList -> TopDecl TopList
+  3. TopList -> eps
+  4. TopDecl -> Type id TopTail
+  5. TopDecl -> khali id ( Params ) Block
+  6. TopDecl -> dhancha id StructTail
+  7. TopTail -> ( Params ) Block
+  8. TopTail -> DeclTail
+  9. StructTail -> shuro FieldList khatam ;
+ 10. StructTail -> id ;
+ 11. FieldList -> Type id DeclTail FieldList
+ 12. FieldList -> eps
+ 13. Params -> Param ParamList
+ 14. Params -> eps
+ 15. ParamList -> , Param ParamList
+ 16. ParamList -> eps
+ 17. Param -> Type id
+ 18. Block -> shuro StmtList khatam
+ 19. StmtList -> Stmt StmtList
+ 20. StmtList -> eps
+ 21. Stmt -> Decl
+ 22. Stmt -> While
+ 23. Stmt -> If
+ 24. Stmt -> Break
+ 25. Stmt -> Return
+ 26. Stmt -> IdStmt
+ 27. Stmt -> Block
+ 28. Decl -> Type id DeclTail
+ 29. Decl -> dhancha id id ;
+ 30. DeclTail -> [ num ] ;
+ 31. DeclTail -> ;
+ 32. Type -> int16
+ 33. Type -> int32
+ 34. Type -> uint16
+ 35. Type -> uint32
+ 36. Type -> float
+ 37. Type -> char
+ 38. While -> jabtak ( Cond ) Block
+ 39. If -> agar ( Cond ) Block Else
+ 40. Else -> magar Block
+ 41. Else -> eps
+ 42. Break -> nikal ;
+ 43. Return -> wapis RetVal ;
+ 44. RetVal -> Expr
+ 45. RetVal -> eps
+ 46. IdStmt -> id IdTail ;
+ 47. IdTail -> ( Args )
+ 48. IdTail -> Access meindalo Expr
+ 49. Access -> [ Expr ]
+ 50. Access -> . id
+ 51. Access -> eps
+ 52. Cond -> Expr Rel Expr
+ 53. Rel -> <
+ 54. Rel -> >
+ 55. Rel -> =
+ 56. Expr -> Factor ExprT
+ 57. ExprT -> + Factor ExprT
+ 58. ExprT -> - Factor ExprT
+ 59. ExprT -> eps
+ 60. Factor -> id FactorTail
+ 61. Factor -> num
+ 62. Factor -> ( Expr )
+ 63. FactorTail -> ( Args )
+ 64. FactorTail -> [ Expr ]
+ 65. FactorTail -> . id
+ 66. FactorTail -> eps
+ 67. Args -> Expr ArgList
+ 68. Args -> eps
+ 69. ArgList -> , Expr ArgList
+ 70. ArgList -> eps
+
+FIRST / FOLLOW SETS
+===================
+Program     FIRST  = { dhancha khali int16 int32 uint16 uint32 float char eps }
+            FOLLOW = { $ }
+TopList     FIRST  = { dhancha khali int16 int32 uint16 uint32 float char eps }
+            FOLLOW = { $ }
+TopDecl     FIRST  = { dhancha khali int16 int32 uint16 uint32 float char }
+            FOLLOW = { dhancha khali int16 int32 uint16 uint32 float char $ }
+TopTail     FIRST  = { ( [ ; }
+            FOLLOW = { dhancha khali int16 int32 uint16 uint32 float char $ }
+StructTail  FIRST  = { shuro id }
+            FOLLOW = { dhancha khali int16 int32 uint16 uint32 float char $ }
+FieldList   FIRST  = { int16 int32 uint16 uint32 float char eps }
+            FOLLOW = { khatam }
+Params      FIRST  = { int16 int32 uint16 uint32 float char eps }
+            FOLLOW = { ) }
+ParamList   FIRST  = { , eps }
+            FOLLOW = { ) }
+Param       FIRST  = { int16 int32 uint16 uint32 float char }
+            FOLLOW = { ) , }
+Block       FIRST  = { shuro }
+            FOLLOW = { jabtak agar magar nikal wapis dhancha khali shuro khatam int16 int32 uint16 uint32 float char id $ }
+StmtList    FIRST  = { jabtak agar nikal wapis dhancha shuro int16 int32 uint16 uint32 float char id eps }
+            FOLLOW = { khatam }
+Stmt        FIRST  = { jabtak agar nikal wapis dhancha shuro int16 int32 uint16 uint32 float char id }
+            FOLLOW = { jabtak agar nikal wapis dhancha shuro khatam int16 int32 uint16 uint32 float char id }
+Decl        FIRST  = { dhancha int16 int32 uint16 uint32 float char }
+            FOLLOW = { jabtak agar nikal wapis dhancha shuro khatam int16 int32 uint16 uint32 float char id }
+DeclTail    FIRST  = { [ ; }
+            FOLLOW = { jabtak agar nikal wapis dhancha khali shuro khatam int16 int32 uint16 uint32 float char id $ }
+Type        FIRST  = { int16 int32 uint16 uint32 float char }
+            FOLLOW = { id }
+While       FIRST  = { jabtak }
+            FOLLOW = { jabtak agar nikal wapis dhancha shuro khatam int16 int32 uint16 uint32 float char id }
+If          FIRST  = { agar }
+            FOLLOW = { jabtak agar nikal wapis dhancha shuro khatam int16 int32 uint16 uint32 float char id }
+Else        FIRST  = { magar eps }
+            FOLLOW = { jabtak agar nikal wapis dhancha shuro khatam int16 int32 uint16 uint32 float char id }
+Break       FIRST  = { nikal }
+            FOLLOW = { jabtak agar nikal wapis dhancha shuro khatam int16 int32 uint16 uint32 float char id }
+Return      FIRST  = { wapis }
+            FOLLOW = { jabtak agar nikal wapis dhancha shuro khatam int16 int32 uint16 uint32 float char id }
+RetVal      FIRST  = { id num ( eps }
+            FOLLOW = { ; }
+IdStmt      FIRST  = { id }
+            FOLLOW = { jabtak agar nikal wapis dhancha shuro khatam int16 int32 uint16 uint32 float char id }
+IdTail      FIRST  = { meindalo ( [ . }
+            FOLLOW = { ; }
+Access      FIRST  = { [ . eps }
+            FOLLOW = { meindalo }
+Cond        FIRST  = { id num ( }
+            FOLLOW = { ) }
+Rel         FIRST  = { < > = }
+            FOLLOW = { id num ( }
+Expr        FIRST  = { id num ( }
+            FOLLOW = { ) ] ; , < > = }
+ExprT       FIRST  = { + - eps }
+            FOLLOW = { ) ] ; , < > = }
+Factor      FIRST  = { id num ( }
+            FOLLOW = { ) ] ; , + - < > = }
+FactorTail  FIRST  = { ( [ . eps }
+            FOLLOW = { ) ] ; , + - < > = }
+Args        FIRST  = { id num ( eps }
+            FOLLOW = { ) }
+ArgList     FIRST  = { , eps }
+            FOLLOW = { ) }
+
+LL(1) PARSING TABLE  (M[NonTerminal, lookahead] = production #; any other cell = error)
+=====================================================================================
+Program    :  dhancha=1  khali=1  int16=1  int32=1  uint16=1  uint32=1  float=1  char=1  $=1
+TopList    :  dhancha=2  khali=2  int16=2  int32=2  uint16=2  uint32=2  float=2  char=2  $=3
+TopDecl    :  dhancha=6  khali=5  int16=4  int32=4  uint16=4  uint32=4  float=4  char=4
+TopTail    :  (=7  [=8  ;=8
+StructTail :  shuro=9  id=10
+FieldList  :  khatam=12  int16=11  int32=11  uint16=11  uint32=11  float=11  char=11
+Params     :  int16=13  int32=13  uint16=13  uint32=13  float=13  char=13  )=14
+ParamList  :  )=16  ,=15
+Param      :  int16=17  int32=17  uint16=17  uint32=17  float=17  char=17
+Block      :  shuro=18
+StmtList   :  jabtak=19  agar=19  nikal=19  wapis=19  dhancha=19  shuro=19  khatam=20  int16=19  int32=19  uint16=19  uint32=19  float=19  char=19  id=19
+Stmt       :  jabtak=22  agar=23  nikal=24  wapis=25  dhancha=21  shuro=27  int16=21  int32=21  uint16=21  uint32=21  float=21  char=21  id=26
+Decl       :  dhancha=29  int16=28  int32=28  uint16=28  uint32=28  float=28  char=28
+DeclTail   :  [=30  ;=31
+Type       :  int16=32  int32=33  uint16=34  uint32=35  float=36  char=37
+While      :  jabtak=38
+If         :  agar=39
+Else       :  jabtak=41  agar=41  magar=40  nikal=41  wapis=41  dhancha=41  shuro=41  khatam=41  int16=41  int32=41  uint16=41  uint32=41  float=41  char=41  id=41
+Break      :  nikal=42
+Return     :  wapis=43
+RetVal     :  id=44  num=44  (=44  ;=45
+IdStmt     :  id=46
+IdTail     :  meindalo=48  (=47  [=48  .=48
+Access     :  meindalo=51  [=49  .=50
+Cond       :  id=52  num=52  (=52
+Rel        :  <=53  >=54  ==55
+Expr       :  id=56  num=56  (=56
+ExprT      :  )=59  ]=59  ;=59  ,=59  +=57  -=58  <=59  >=59  ==59
+Factor     :  id=60  num=61  (=62
+FactorTail :  (=63  )=66  [=64  ]=66  ;=66  ,=66  .=65  +=66  -=66  <=66  >=66  ==66
+Args       :  id=67  num=67  (=67  )=68
+ArgList    :  )=70  ,=69
+
+No conflicts: every cell holds at most one production.
