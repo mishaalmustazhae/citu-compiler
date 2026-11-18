@@ -1,0 +1,747 @@
+---
+title: "Citu Compiler: Design Document (Phase 1)"
+subtitle: "Compiler Construction, Information Technology University, Lahore"
+author: "Mishaal Mustazhar (BSCS23198)"
+date: "November 2026"
+---
+
+# 0. Overview
+
+Citu (also called C2) is a small C-like language that uses Urdu keywords. This document fixes the design that every later module of the compiler follows. It covers:
+
+1. Three example programs written in Citu
+2. The complete Citu grammar: lexical rules and syntax rules
+3. The data structures used inside each module
+4. The format of the intermediate file each module writes
+5. The Git repository: student ID, URL and access
+
+## 0.1 Pipeline and module coordination
+
+The compiler is a chain of **separate programs**. No module passes data to the next one in memory or calls its functions. Each module:
+
+1. reads its input file from the file system,
+2. does all of its work,
+3. writes its complete output file, and only then
+4. starts the next module's executable, giving it the path of that file.
+
+If a module finds an error, it writes what it can, prints the error, exits with status 1, and does **not** start the next module.
+
+| # | Module | Executable | Reads | Writes | Starts next | Status |
+|---|---|---|---|---|---|---|
+| 1 | Docs and design | n/a | n/a | this document | n/a | Phase 1, done |
+| 2a | Lexer | `bin/lexer` | `prog.citu` | `prog.tok` | parser | Phase 2, done |
+| 2b | Parser | `bin/parser` | `prog.tok` | `prog.tree`, `prog.ptree`, `prog.trace`, `ll1_table.txt` | semantic | Phase 2, done |
+| 3 | Semantic analysis | `bin/semantic` | `prog.tree` | `prog.sym`, `prog.atree` | icg | planned |
+| 4 | Code generation 1 (intermediate) | `bin/icg` | `prog.atree`, `prog.sym` | `prog.tac` | opt1 | planned |
+| 5 | Optimizer 1 (machine-independent) | `bin/opt1` | `prog.tac` | `prog.otac` | codegen | planned |
+| 6 | Code generation 2 (target) | `bin/codegen` | `prog.otac` (or `prog.tac`), `prog.sym` | `prog.asm` | opt2 | planned |
+| 7 | Optimizer 2 (peephole) | `bin/opt2` | `prog.asm` | `prog.oasm` | assemble | planned |
+| 8 | Create executable | `bin/assemble` | `prog.oasm` | `prog.o` | link | planned |
+| 9 | Linker | `bin/link` | `prog.o` + `citurt.o` | `prog` (executable), `prog.map` | n/a | planned |
+
+The data flow is lexer → parser → semantic → ICG → optimizer 1 → code generator → optimizer 2 → assembler → linker. The course builds the code generator before the optimizers, so optimizer 1 writes exactly the same format it reads (`.otac` has the same format as `.tac`). Until optimizer 1 exists, the ICG starts the code generator directly with `prog.tac`, and later stages work the same way.
+
+The `run_next_module()` helper in `src/common/citu.h` does the hand-over. It looks for the next executable in the same `bin/` folder. If that file exists, it replaces the current process with it (`execl`). If it doesn't exist yet, it prints `next module '<name>' not built yet` and stops cleanly. This is how a new module plugs into the chain without changing the earlier ones.
+
+## 0.2 Rules every file follows
+
+To keep the readers and writers simple, every intermediate text file follows the same conventions:
+
+- **Line 1** is a header: `# CITU-<KIND> v1 <key=value ...>`, for example `# CITU-TOKENS v1 source=examples/ex1_sum.citu`.
+- Any line starting with `#` is a comment, and readers skip it.
+- A data line holds one record. Fields are separated by **one TAB character**. The last field may contain spaces.
+- **The last line** is a footer: `# END <counts>`. A reader that never sees this line knows the file was cut short.
+- Files go in the output folder (default `out/`) and are named `<stem>.<ext>`, where the stem is the source file's name without its extension.
+
+# 1. Example Programs
+
+The three programs below are in `examples/`. Between them they use every construct of the language. All three are accepted by the Phase 2 lexer and parser, and their outputs are in `examples/output/`.
+
+| Feature | ex1 | ex2 | ex3 |
+|---|:-:|:-:|:-:|
+| Function with parameters, `wapis` (return) | ✓ | ✓ | ✓ |
+| `khali` (void) function |  | ✓ |  |
+| Call as a statement / inside an expression | ✓ | ✓ | ✓ |
+| `jabtak` (while) | ✓ | ✓ | ✓ |
+| `agar` (if) / `magar` (else) |  | ✓ | ✓ |
+| `nikal` (break) |  |  | ✓ |
+| Global array, array indexing |  | ✓ |  |
+| `dhancha` (struct): definition, variable, `.` member access |  |  | ✓ |
+| Types int16 / int32 / float / char | int32 | int16 | int32, float, char |
+| `+` / `-` expressions, `<` `>` `=` conditions | ✓ | ✓ | ✓ |
+
+## 1.1 Example 1: sum of 1..n (`ex1_sum.citu`)
+
+```
+// Example 1: functions, parameters, jabtak (while), arithmetic, wapis (return)
+// jama(n) adds 1 + 2 + ... + n
+
+int32 jama(int32 n)
+shuro
+    int32 i;
+    int32 total;
+    i meindalo 1;
+    total meindalo 0;
+    jabtak (i < n + 1)
+    shuro
+        total meindalo total + i;
+        i meindalo i + 1;
+    khatam
+    wapis total;
+khatam
+
+int32 main()
+shuro
+    int32 result;
+    result meindalo jama(10);
+    wapis 0;
+khatam
+```
+
+Citu has no `<=`, so `i <= n` is written as `i < n + 1`. A declaration can't also assign a value, so `int32 i;` and `i meindalo 1;` are two separate statements.
+
+## 1.2 Example 2: marks statistics (`ex2_marks.citu`)
+
+```
+// Example 2: global array, khali (void) function, agar / magar (if / else),
+// nested blocks. Finds the highest mark and counts passes and fails.
+
+int16 marks[5];
+
+khali bharo()
+shuro
+    marks[0] meindalo 45;
+    marks[1] meindalo 72;
+    marks[2] meindalo 38;
+    marks[3] meindalo 91;
+    marks[4] meindalo 60;
+khatam
+
+int16 main()
+shuro
+    int16 i;
+    int16 max;
+    int16 pass;
+    int16 fail;
+
+    bharo();
+    max meindalo marks[0];
+    pass meindalo 0;
+    fail meindalo 0;
+    i meindalo 0;
+
+    jabtak (i < 5)
+    shuro
+        agar (marks[i] > max)
+        shuro
+            max meindalo marks[i];
+        khatam
+
+        agar (marks[i] > 49)
+        shuro
+            pass meindalo pass + 1;
+        khatam
+        magar
+        shuro
+            fail meindalo fail + 1;
+        khatam
+
+        i meindalo i + 1;
+    khatam
+    wapis max;
+khatam
+```
+
+## 1.3 Example 3: struct and break (`ex3_point.citu`)
+
+```
+// Example 3: dhancha (struct), member access, nikal (break),
+// float and char declarations, function call inside an expression.
+
+dhancha Point
+shuro
+    int32 x;
+    int32 y;
+khatam;
+
+dhancha Point origin;
+
+int32 farq(int32 a, int32 b)
+shuro
+    agar (a > b)
+    shuro
+        wapis a - b;
+    khatam
+    magar
+    shuro
+        wapis b - a;
+    khatam
+khatam
+
+int32 main()
+shuro
+    dhancha Point p;
+    float speed;
+    char grade;
+    int32 steps;
+
+    p.x meindalo 3;
+    p.y meindalo 7;
+    steps meindalo 0;
+
+    jabtak (1 = 1)
+    shuro
+        p.x meindalo p.x + 1;
+        steps meindalo steps + 1;
+        agar (p.x = p.y)
+        shuro
+            nikal;
+        khatam
+    khatam
+
+    speed meindalo 2.5;
+    wapis farq(p.x, origin.y) + steps;
+khatam
+```
+
+## 1.4 Negative tests
+
+`examples/errors/` holds two programs that must be **rejected**:
+
+- `no_braces.citu` has an `agar` whose body is a single statement without `shuro … khatam`. The parser stops with `Syntax error (line 9, col 9): unexpected 'x' in Block; expected one of: shuro`. This is the "no if without braces" rule enforced by the grammar.
+- `bad_chars.citu` contains `9abc` and `@`. The lexer reports both, writes them as `ERROR` tokens, and does not start the parser.
+
+# 2. Citu Language Grammar
+
+## 2.1 Language rules
+
+These rules come from the language specification. Each one is enforced either by the grammar (G) or by the semantic module (S).
+
+| Rule | Where |
+|---|---|
+| Keywords are Urdu words: `jabtak` (while), `agar` (if), `magar` (else), `nikal` (break), `wapis` (return), `dhancha` (struct), `khali` (void) | G |
+| Assignment uses `meindalo`. `=` is only an equality test. | G |
+| `shuro` / `khatam` are Citu's curly braces `{ }`. They are **required** around every function body, loop body, `agar` body and `magar` body, even when the body is a single statement. | G |
+| A free-standing `shuro … khatam` block statement is allowed and opens a new scope | G, S |
+| A declaration can't assign a value (`int32 x;` then `x meindalo 5;`) | G |
+| Only the restricted types are allowed: `int16 int32 uint16 uint32 float char` | G |
+| Functions are supported: parameters, return type or `khali`, calls, `wapis` | G |
+| Structs (`dhancha`) are supported: definition, variables, `.` member access | G |
+| **No classes** and **no do-while**: no rules or keywords exist for them | G |
+| A program needs a function named `main` | S |
+| `nikal` only inside `jabtak`; `wapis` value must match the function's return type | S |
+| Names are declared before use and not redeclared in the same scope | S |
+
+## 2.2 Lexical rules (tokens)
+
+The lexer reads characters and groups them into tokens using the **longest match** rule. A word is read completely and only then looked up in the reserved-word table, so `agarx` is an identifier, not `agar` followed by `x`.
+
+| Token | Pattern / lexemes | Notes |
+|---|---|---|
+| Keywords | `jabtak agar magar nikal wapis dhancha khali shuro khatam meindalo` | reserved, lower case only |
+| Type keywords | `int16 int32 uint16 uint32 float char` | each is its own token |
+| `id` | `[A-Za-z_][A-Za-z0-9_]*`, at most 31 characters | anything not reserved |
+| `num` | `[0-9]+ ( . [0-9]+ )?` | integer or decimal, e.g. `10`, `2.5` |
+| Relational | `<` `>` `=` | `=` compares and never assigns |
+| Arithmetic | `+` `-` | |
+| Punctuation | `(` `)` `[` `]` `;` `,` `.` | `.` is member access |
+| Comment | `//` up to the end of the line | discarded |
+| White space | space, tab, CR, newline | discarded; a newline advances the line count |
+| End of input | `$` | added by the parser after the last token |
+
+**Lexical errors** (reported with line and column, written to `.tok` as `ERROR`, parser not started):
+
+- a character outside the alphabet, e.g. `@ # $ & ! { }`
+- a malformed number: digits immediately followed by letters, e.g. `9abc`
+- an identifier longer than 31 characters
+
+## 2.3 Syntax rules
+
+### Base grammar from the specification
+
+```
+Program  -> StmtList
+StmtList -> Stmt StmtList | eps
+Stmt     -> Decl | While | If | Break | Assign
+Decl     -> Type id DeclTail
+DeclTail -> [ num ] ; | ;
+Type     -> int16 | int32 | uint16 | uint32 | float | char
+While    -> jabtak ( Cond ) shuro StmtList khatam
+If       -> agar ( Cond ) shuro StmtList khatam
+Break    -> nikal ;
+Assign   -> id meindalo Expr ;
+Cond     -> Expr Rel Expr
+Rel      -> < | > | =
+Expr     -> Factor ExprT
+ExprT    -> + Factor ExprT | - Factor ExprT | eps
+Factor   -> id | num | ( Expr )
+```
+
+### Complete grammar (base + functions, structs, if-else, blocks)
+
+The rules added after the base grammar require functions, structs and if-else. To add them, the base grammar was extended as follows:
+
+- **Top level.** A program is a list of top-level declarations: global variables, functions and struct definitions. `Type id` starts both a global variable and a function, so it is left-factored into `TopTail`.
+- **`Block`.** `shuro StmtList khatam` became its own rule, and every function, loop, `agar` and `magar` body is a `Block`. A missing `shuro` is a syntax error.
+- **`Else`.** `magar Block | eps` is attached after the `agar` block. Every block is closed by `khatam`, so there is no dangling-else ambiguity.
+- **Statements starting with `id`.** The base `Assign` became `IdStmt -> id IdTail ;`, which is left-factored so that one lookahead token decides between a call `f(...)` and an assignment to `x`, `a[i]` or `p.x`.
+- **`Factor`.** A factor can now also be a call, an array element or a struct member (`FactorTail`).
+
+The productions are numbered exactly as the parser numbers them in `ll1_table.txt` and `.trace`:
+
+```
+  1. Program    -> TopList
+  2. TopList    -> TopDecl TopList
+  3. TopList    -> eps
+  4. TopDecl    -> Type id TopTail
+  5. TopDecl    -> khali id ( Params ) Block
+  6. TopDecl    -> dhancha id StructTail
+  7. TopTail    -> ( Params ) Block                 function
+  8. TopTail    -> DeclTail                         global variable
+  9. StructTail -> shuro FieldList khatam ;         struct definition
+ 10. StructTail -> id ;                             global struct variable
+ 11. FieldList  -> Type id DeclTail FieldList
+ 12. FieldList  -> eps
+ 13. Params     -> Param ParamList
+ 14. Params     -> eps
+ 15. ParamList  -> , Param ParamList
+ 16. ParamList  -> eps
+ 17. Param      -> Type id
+ 18. Block      -> shuro StmtList khatam
+ 19. StmtList   -> Stmt StmtList
+ 20. StmtList   -> eps
+ 21. Stmt       -> Decl
+ 22. Stmt       -> While
+ 23. Stmt       -> If
+ 24. Stmt       -> Break
+ 25. Stmt       -> Return
+ 26. Stmt       -> IdStmt
+ 27. Stmt       -> Block
+ 28. Decl       -> Type id DeclTail
+ 29. Decl       -> dhancha id id ;                  local struct variable
+ 30. DeclTail   -> [ num ] ;
+ 31. DeclTail   -> ;
+ 32. Type       -> int16
+ 33. Type       -> int32
+ 34. Type       -> uint16
+ 35. Type       -> uint32
+ 36. Type       -> float
+ 37. Type       -> char
+ 38. While      -> jabtak ( Cond ) Block
+ 39. If         -> agar ( Cond ) Block Else
+ 40. Else       -> magar Block
+ 41. Else       -> eps
+ 42. Break      -> nikal ;
+ 43. Return     -> wapis RetVal ;
+ 44. RetVal     -> Expr
+ 45. RetVal     -> eps
+ 46. IdStmt     -> id IdTail ;
+ 47. IdTail     -> ( Args )                         call statement
+ 48. IdTail     -> Access meindalo Expr             assignment
+ 49. Access     -> [ Expr ]
+ 50. Access     -> . id
+ 51. Access     -> eps
+ 52. Cond       -> Expr Rel Expr
+ 53. Rel        -> <
+ 54. Rel        -> >
+ 55. Rel        -> =
+ 56. Expr       -> Factor ExprT
+ 57. ExprT      -> + Factor ExprT
+ 58. ExprT      -> - Factor ExprT
+ 59. ExprT      -> eps
+ 60. Factor     -> id FactorTail
+ 61. Factor     -> num
+ 62. Factor     -> ( Expr )
+ 63. FactorTail -> ( Args )
+ 64. FactorTail -> [ Expr ]
+ 65. FactorTail -> . id
+ 66. FactorTail -> eps
+ 67. Args       -> Expr ArgList
+ 68. Args       -> eps
+ 69. ArgList    -> , Expr ArgList
+ 70. ArgList    -> eps
+```
+
+**Start symbol:** `Program`. **Non-terminals:** 32. **Terminals:** 30, plus `$`.
+
+## 2.4 The grammar is LL(1)
+
+The grammar has no left recursion. Lists use right recursion, `X -> item X | eps`, and the expression rule keeps the base grammar's `Expr -> Factor ExprT` form. Every choice has been left-factored. The parser does not trust this by hand: it computes FIRST and FOLLOW itself at start-up, fills the table, and refuses to run if any cell gets two productions. The result is **no conflicts**.
+
+FIRST and FOLLOW of the non-terminals where a choice is made (all of them are in `ll1_table.txt`):
+
+| Non-terminal | FIRST | FOLLOW |
+|---|---|---|
+| TopDecl | dhancha khali *types* | dhancha khali *types* $ |
+| TopTail | `(` `[` `;` | dhancha khali *types* $ |
+| StructTail | shuro id | dhancha khali *types* $ |
+| StmtList | jabtak agar nikal wapis dhancha shuro *types* id ε | khatam |
+| Stmt | jabtak agar nikal wapis dhancha shuro *types* id | FIRST(Stmt) ∪ {khatam} |
+| Else | magar ε | FIRST(Stmt) ∪ {khatam} |
+| IdTail | meindalo `(` `[` `.` | `;` |
+| Access | `[` `.` ε | meindalo |
+| RetVal | id num `(` ε | `;` |
+| ExprT | `+` `-` ε | `)` `]` `;` `,` `<` `>` `=` |
+| FactorTail | `(` `[` `.` ε | `)` `]` `;` `,` `+` `-` `<` `>` `=` |
+| Args / ArgList | id num `(` ε / `,` ε | `)` |
+
+(*types* = int16 int32 uint16 uint32 float char)
+
+The ε cases are the ones that could clash. In each of them the FOLLOW set doesn't overlap FIRST of the other alternative. For example, `magar` is not in FOLLOW(Else), so `Else -> magar Block` and `Else -> eps` never meet in the same cell.
+
+**LL(1) parsing table.** The full table has 32 rows and 31 columns, so the non-empty cells are listed row by row as `lookahead=production`. Any cell not listed is a syntax error.
+
+```
+Program    : dhancha=1 khali=1 int16=1 int32=1 uint16=1 uint32=1 float=1 char=1 $=1
+TopList    : dhancha=2 khali=2 int16=2 int32=2 uint16=2 uint32=2 float=2 char=2 $=3
+TopDecl    : dhancha=6 khali=5 int16=4 int32=4 uint16=4 uint32=4 float=4 char=4
+TopTail    : (=7 [=8 ;=8
+StructTail : shuro=9 id=10
+FieldList  : khatam=12 int16=11 int32=11 uint16=11 uint32=11 float=11 char=11
+Params     : int16=13 int32=13 uint16=13 uint32=13 float=13 char=13 )=14
+ParamList  : )=16 ,=15
+Param      : int16=17 int32=17 uint16=17 uint32=17 float=17 char=17
+Block      : shuro=18
+StmtList   : jabtak=19 agar=19 nikal=19 wapis=19 dhancha=19 shuro=19 khatam=20
+             int16=19 int32=19 uint16=19 uint32=19 float=19 char=19 id=19
+Stmt       : jabtak=22 agar=23 nikal=24 wapis=25 dhancha=21 shuro=27 int16=21
+             int32=21 uint16=21 uint32=21 float=21 char=21 id=26
+Decl       : dhancha=29 int16=28 int32=28 uint16=28 uint32=28 float=28 char=28
+DeclTail   : [=30 ;=31
+Type       : int16=32 int32=33 uint16=34 uint32=35 float=36 char=37
+While      : jabtak=38
+If         : agar=39
+Else       : magar=40 jabtak=41 agar=41 nikal=41 wapis=41 dhancha=41 khali=41
+             shuro=41 khatam=41 int16=41 int32=41 uint16=41 uint32=41 float=41
+             char=41 id=41
+Break      : nikal=42
+Return     : wapis=43
+RetVal     : id=44 num=44 (=44 ;=45
+IdStmt     : id=46
+IdTail     : meindalo=48 (=47 [=48 .=48
+Access     : meindalo=51 [=49 .=50
+Cond       : id=52 num=52 (=52
+Rel        : <=53 >=54 ==55
+Expr       : id=56 num=56 (=56
+ExprT      : )=59 ]=59 ;=59 ,=59 +=57 -=58 <=59 >=59 ==59
+Factor     : id=60 num=61 (=62
+FactorTail : (=63 )=66 [=64 ]=66 ;=66 ,=66 .=65 +=66 -=66 <=66 >=66 ==66
+Args       : id=67 num=67 (=67 )=68
+ArgList    : )=70 ,=69
+```
+
+# 3. Data Structures
+
+## 3.1 Shared definitions (`src/common/citu.h`)
+
+| Structure | Definition | Purpose |
+|---|---|---|
+| `Sym` | `enum`: 30 terminals, then `T_END` (`$`), then 32 non-terminals | One integer for every grammar symbol. `IS_T(s)` is just `s < NUM_T`, and `NT(s) = s - NUM_T` gives the row of a non-terminal in the parser's tables. |
+| `SYM_NAME[]` | `const char*[NUM_SYM]` | Printable name of each symbol. For terminals, this is also the TOKEN text in `.tok`, so the lexer writes it and the parser looks it up (`sym_from_name`). |
+| `Token` | `{ Sym sym; char lex[64]; int line, col; }` | One token: its type, the exact source text, and its position. |
+
+## 3.2 Lexer (implemented)
+
+| Structure | Definition | Purpose |
+|---|---|---|
+| Source buffer | `char *src` (whole file read at once, `\0`-terminated) | The scanner walks it with a pointer `p`, so lookahead is just `p[1]`. |
+| Reserved-word table | `const Sym RESERVED[16]` | The 10 keywords and 6 types. A fully read word is compared against `SYM_NAME[RESERVED[k]]`; if nothing matches, it's an `id`. |
+| Token list | `Token *toks; int ntoks, cap;` (dynamic array, doubles when full) | All tokens in order. It's written to `.tok` only after the whole file has been scanned. |
+| DFA | implicit in code: the first character picks the branch | start → letter → `[A-Za-z0-9_]*` → keyword lookup; start → digit → `[0-9]*` → optional `.digits`; start → `//` → skip to newline; start → symbol → one-character token |
+| Error count | `int nerrors` | If it's not zero, the lexer doesn't start the parser. |
+
+## 3.3 Parser (implemented)
+
+| Structure | Definition | Purpose |
+|---|---|---|
+| Grammar text | `const char *GRAMMAR[]`, one rule per line, e.g. `"Break -> nikal ;"` | Readable source of truth. It's split into productions at start-up. |
+| Production | `typedef struct { Sym lhs; int len; Sym rhs[8]; } Prod;` with `Prod G[128]` | `len == 0` means ε. The index + 1 is the production number used everywhere. |
+| FIRST | `unsigned char first[NUM_SYM][NUM_T]` plus `nullable[NUM_SYM]` | Bit matrix: `first[X][t] = 1` when `t ∈ FIRST(X)`. Computed by iterating until nothing changes. |
+| FOLLOW | `unsigned char follow[NUM_NT][NUM_T]` | `$ ∈ FOLLOW(Program)`, then iterated until nothing changes. |
+| LL(1) table | `short table[NUM_NT][NUM_T]` | `table[A][t]` is a production index, or `-1` for error. Filling the same cell twice is reported as a conflict. |
+| Token array | `Token *toks` | Rebuilt from the `.tok` file, followed by an extra `$` token. |
+| Parse stack | two parallel arrays: `Sym *sst` and `Node **nst` (grows by doubling) | `sst` holds the grammar symbols. `nst[i]` is the tree node that symbol fills in when it is expanded or matched, which lets the tree be built during the top-down parse. Starts as `$ Program`. |
+| Parse tree node | `typedef struct Node { Sym sym; int prod; char lex[64]; int line, col; int nkids; struct Node *kid[8]; } Node;` | An n-ary tree. A non-terminal stores the production that expanded it and one child per right-hand-side symbol. A terminal stores its lexeme and position. A node with `nkids == 0` that isn't a terminal is an ε expansion. |
+
+**Parsing algorithm:** let `X` be the top of the stack and `a` the current token. If both are `$`, accept. If `X` is a terminal, it must equal `a`: copy the lexeme into its node, then pop and advance. If `X` is a non-terminal, look up `p = table[X][a]` (error if it's -1), create one child node per symbol in `G[p].rhs`, pop `X`, and push the right-hand side in reverse.
+
+## 3.4 Semantic analysis (designed, Module 3)
+
+| Structure | Definition | Purpose |
+|---|---|---|
+| Tree reader | rebuilds `Node` from `.tree` using the DEPTH column and a stack of open parents | Restores the parser's tree from the file. |
+| Type | `typedef struct { BaseType base; int array_len; int struct_id; } Type;` where `BaseType = INT16, INT32, UINT16, UINT32, FLOAT, CHAR, VOID, STRUCT` | `array_len` is 0 for a scalar. |
+| Symbol | `typedef struct Symbol { int id; char name[32]; SymKind kind; Type type; int scope; int line; int offset; int size; struct Symbol *next; } Symbol;` with `SymKind = VAR, PARAM, FUNC, STRUCT_TYPE, FIELD` | One declared name. `next` chains entries in the same hash bucket. |
+| Scope | `typedef struct { int id, parent, level; char kind[8]; Symbol *bucket[211]; int next_offset; } Scope;` | Hash table with separate chaining (211 buckets). The kind is `global`, `func` or `block`. |
+| Scope stack | `int scope_stack[64]; int top;` | Lookup walks from the innermost scope outwards. A new scope is pushed at each function and each `Block`, and popped at `khatam`. |
+| Struct table | `typedef struct { char name[32]; int nfields; Symbol *field[32]; int size; } StructDef;` | Field types and offsets, used by `.` checks and by the code generator. |
+| Function signature | `typedef struct { char name[32]; Type ret; int nparams; Type param[16]; } FuncSig;` | Checks argument count and types at calls, and `wapis` against the return type. |
+| Loop depth | `int loop_depth` | `nikal` is an error when it's 0. |
+
+**Type sizes (bytes):** int16 = 2, uint16 = 2, int32 = 4, uint32 = 4, float = 4, char = 1. An array is `len × element size`. A struct is the sum of its fields, each aligned to its own size.
+
+## 3.5 Code generation 1: intermediate code (designed, Module 4)
+
+| Structure | Definition | Purpose |
+|---|---|---|
+| Quadruple | `typedef struct { TacOp op; char arg1[32], arg2[32], result[32]; } Quad;` | One three-address instruction (opcodes in §4.5). |
+| Quad list | `Quad *code; int nquads;` (dynamic array) | The program's intermediate code, in order. |
+| Temp / label counters | `int ntemp, nlabel` | New temporaries `t1, t2, …` and labels `L1, L2, …` |
+| Break-label stack | `char exit_label[64][16]; int depth;` | The exit label of each enclosing `jabtak`. `nikal` becomes `GOTO` to the top entry. |
+
+## 3.6 Optimizer 1 (designed, Module 5)
+
+| Structure | Purpose |
+|---|---|
+| Basic block `{ int first, last; int succ[2]; int *pred; }` | Splits the quad list at labels and jumps. |
+| Control-flow graph (array of blocks) | Used for unreachable-code removal and liveness. |
+| Constant map `name → value` (per block) | Constant folding and constant propagation. |
+| Liveness bit vectors (`in`, `out` per block) | Dead-assignment elimination. |
+
+## 3.7 Code generation 2, Optimizer 2, Linker (designed, Modules 6–9)
+
+| Module | Structure | Purpose |
+|---|---|---|
+| Code generation 2 | Frame layout per function (from `.sym` offsets); register descriptor `reg → variable`; address descriptor `variable → {reg, memory}` | Turns each quad into x86-64 instructions and decides when to load or store. |
+| Code generation 2 | `AsmLine { char label[32]; char op[8]; char a[48], b[48]; char comment[64]; }` list | Assembly kept as a list, then written out. |
+| Optimizer 2 | sliding window of 2–3 `AsmLine`s | Peephole rules: drop `mov` to itself, a store followed by a load of the same location, a jump to the next line, `add x, 0`. |
+| Linker | global symbol table `{ name, object, section, offset, defined }`; relocation list `{ object, offset, symbol, kind }` | Merges sections, resolves `call` targets across objects and fills in addresses. |
+
+# 4. Intermediate File Formats
+
+All files follow the shared conventions in §0.2. In the samples below, `→` stands for a TAB character.
+
+## 4.1 Lexer output: `prog.tok` (implemented)
+
+```
+# CITU-TOKENS v1 source=examples/ex1_sum.citu
+# LINE→COL→TOKEN→LEXEME
+4→1→int32→int32
+4→7→id→jama
+4→11→(→(
+4→12→int32→int32
+4→18→id→n
+4→19→)→)
+5→1→shuro→shuro
+...
+# END tokens=66 errors=0
+```
+
+| Field | Meaning |
+|---|---|
+| LINE, COL | 1-based position of the first character of the lexeme |
+| TOKEN | token type: a name from `SYM_NAME` (keyword, type name, `id`, `num`, or the operator itself), or `ERROR` for a lexical error |
+| LEXEME | exact source text |
+
+The `$` end marker is not written; the parser adds it. The parser refuses a file that contains an `ERROR` token.
+
+## 4.2 Parser output: `prog.tree` (implemented)
+
+This is the parse tree, written in **pre-order** with one node per line. It is the input of the semantic module.
+
+```
+# CITU-TREE v1 input=out/ex1_sum.tok
+# DEPTH→N→NONTERMINAL→PROD
+# DEPTH→T→TOKEN→LINE→COL→LEXEME
+0→N→Program→1
+1→N→TopList→2
+2→N→TopDecl→4
+3→N→Type→33
+4→T→int32→4→1→int32
+3→T→id→4→7→jama
+3→N→TopTail→7
+4→T→(→4→11→(
+...
+# END nodes=185
+```
+
+| Field | Meaning |
+|---|---|
+| DEPTH | 0 for the root. A node's parent is the nearest earlier line with DEPTH − 1. |
+| N / T | non-terminal or terminal |
+| PROD | (N rows) number of the production that expanded this node. Its length equals the number of children, and a production of length 0 is an ε node. |
+| TOKEN, LINE, COL, LEXEME | (T rows) the matched token |
+
+**Reading it back:** keep a stack of open nodes. For each line, pop until the top has depth DEPTH − 1, attach the new node as the next child of the top, then push it.
+
+### Other parser outputs (for people, not read by any module)
+
+- **`prog.ptree`**: the same tree drawn with `|--` and `` `-- `` connectors.
+- **`prog.trace`**: one line per parsing step, with columns STEP, STACK (top on the left), INPUT and ACTION. The action is `n: A -> α`, `match 'x'`, `ACCEPT` or `ERROR`.
+
+  ```
+  STEP | STACK (top on left)        | INPUT                        | ACTION
+  1    | Program $                  | int32 id ( int32 id ) ...    | 1: Program -> TopList
+  ...
+  5    | int32 id TopTail TopList $ | int32 id ( int32 id ) ...    | match 'int32'
+  ```
+- **`ll1_table.txt`**: the numbered grammar, FIRST/FOLLOW sets and the LL(1) table, regenerated on every run.
+
+## 4.3 Semantic output: `prog.sym` (designed)
+
+A record-oriented symbol table. The first field says what kind of record each line is.
+
+```
+# CITU-SYMTAB v1 input=out/ex3_point.tree
+# SCOPE→ID→PARENT→KIND→OWNER
+SCOPE→0→-1→global→-
+SCOPE→1→0→func→farq
+SCOPE→2→0→func→main
+# STRUCT→NAME→SIZE→NFIELDS
+STRUCT→Point→8→2
+# FIELD→STRUCT→NAME→TYPE→OFFSET
+FIELD→Point→x→int32→0
+FIELD→Point→y→int32→4
+# FUNC→NAME→RETTYPE→NPARAMS→PARAMTYPES→FRAMESIZE
+FUNC→farq→int32→2→int32,int32→8
+FUNC→main→int32→0→-→20
+# SYM→ID→NAME→KIND→TYPE→SCOPE→LINE→OFFSET→SIZE
+SYM→0→origin→var→struct Point→0→9→0→8
+SYM→1→a→param→int32→1→11→0→4
+SYM→5→speed→var→float→2→26→8→4
+...
+# END scopes=3 symbols=7 errors=0
+```
+
+TYPE is written as a base type, `struct <Name>`, or `<base>[<len>]` for arrays (e.g. `int16[5]`). OFFSET is relative to the start of the global data area (scope 0) or of the function's frame (other scopes).
+
+## 4.4 Semantic output: `prog.atree` (designed)
+
+The same format as `.tree`, with two extra fields on every row: **TYPE** (the type the node evaluates to, or `-`) and **SYMID** (the `SYM` id that an `id` token refers to, or `-`). Errors are not written here. They go to stderr as `line:col: error: message`, and `# END` reports the error count. The next module is started only if that count is 0.
+
+```
+# CITU-ATREE v1 input=out/ex1_sum.tree
+5→T→id→12→9→total→int32→2
+```
+
+## 4.5 Code generation 1 output: `prog.tac` (designed)
+
+Three-address code stored as quadruples, one per line.
+
+```
+# CITU-TAC v1 input=out/ex1_sum.atree
+# IDX→OP→ARG1→ARG2→RESULT
+0→FUNC→jama→1→-
+1→ASSIGN→1→-→i
+2→ASSIGN→0→-→total
+3→LABEL→-→-→L1
+4→ADD→n→1→t1
+5→IFGE→i→t1→L2
+6→ADD→total→i→t2
+7→ASSIGN→t2→-→total
+8→ADD→i→1→t3
+9→ASSIGN→t3→-→i
+10→GOTO→-→-→L1
+11→LABEL→-→-→L2
+12→RET→total→-→-
+13→ENDFUNC→jama→-→-
+...
+# END quads=24 temps=4 labels=2
+```
+
+| OP | Meaning |
+|---|---|
+| `ASSIGN a - r` | r = a |
+| `ADD a b r`, `SUB a b r` | r = a + b, r = a − b |
+| `INDEX a i r` / `STIDX v i a` | r = a[i] / a[i] = v |
+| `FIELD p x r` / `STFLD v x p` | r = p.x / p.x = v |
+| `IFLT a b L`, `IFGT`, `IFEQ`, `IFGE`, `IFLE`, `IFNE` | if (a op b) goto L. The negated forms are used for `jabtak`/`agar` exits. |
+| `GOTO - - L`, `LABEL - - L` | jump / label |
+| `PARAM a`, `CALL f n r` | pass an argument / r = f(n arguments) |
+| `RET a`, `FUNC f nparams`, `ENDFUNC f` | return / function start and end |
+| `GLOBAL name type` | a global variable |
+
+## 4.6 Optimizer 1 output: `prog.otac` (designed)
+
+Exactly the `.tac` format, so the code generator reads either file. The header records which passes ran, and the footer records the counts before and after:
+
+```
+# CITU-TAC v1 input=out/ex1_sum.tac optimized=constfold,constprop,copyprop,dce,unreachable
+...
+# END quads=19 removed=5
+```
+
+## 4.7 Code generation 2 output: `prog.asm` (designed)
+
+x86-64 assembly in NASM syntax, for Linux and the System V calling convention. It uses only the instructions the code generator emits (`mov add sub cmp jmp jcc call ret push pop lea`) and keeps every variable in memory between statements, at its `.sym` offset.
+
+```
+; CITU-ASM v1 input=out/ex1_sum.otac
+section .text
+global jama
+jama:
+    push rbp
+    mov  rbp, rsp
+    sub  rsp, 16
+    mov  dword [rbp-8], 1        ; i = 1
+...
+; END lines=58
+```
+
+`;` takes the place of `#` as the comment character, because NASM uses `;`.
+
+## 4.8 Optimizer 2 output: `prog.oasm` (designed)
+
+The same format as `.asm`, after peephole optimization. Its header lists the rules applied and its footer gives the line counts before and after.
+
+## 4.9 Create executable and Linker: `prog.o`, `prog`, `prog.map` (designed)
+
+- **`prog.o`**: a standard ELF64 relocatable object produced from `.oasm` (via `nasm -f elf64`).
+- **`citurt.o`**: the small Citu runtime. It provides `_start`, which calls `main` and passes its return value to `exit`.
+- **`prog`**: the final ELF64 executable written by the linker.
+- **`prog.map`**: the linker's report, in Citu text format:
+
+```
+# CITU-MAP v1 output=out/ex1_sum
+# SYMBOL→OBJECT→SECTION→ADDRESS
+_start→citurt.o→.text→0x401000
+main→ex1_sum.o→.text→0x401020
+jama→ex1_sum.o→.text→0x401080
+# END symbols=3 unresolved=0
+```
+
+# 5. Git Repository
+
+| | |
+|---|---|
+| **Student ID** | BSCS23198 |
+| **Student** | Mishaal Mustazhar |
+| **Repository URL** | https://github.com/mishaalmustazhae/citu-compiler |
+| **Visibility** | Private |
+| **Access given to** | umarsuleman@gmail.com (instructor), mscs24052@itu.edu.pk (TA), as collaborators |
+
+## 5.1 Commit plan
+
+Each phase is submitted as its own commit:
+
+| Phase | Commit contents |
+|---|---|
+| Phase 1: Docs and design | `doc/` (this document), `examples/*.citu`, `README.md` |
+| Phase 2: Lexer + Parser | `src/common/citu.h`, `src/lexer/lexer.c`, `src/parser/parser.c`, `Makefile`, `examples/output/` |
+
+## 5.2 Repository layout
+
+```
+citu-compiler/
+├── README.md
+├── Makefile
+├── doc/
+│   ├── Citu_Compiler_Design.md     this document
+│   └── Citu_Compiler_Design.pdf    the same document as PDF
+├── examples/
+│   ├── ex1_sum.citu  ex2_marks.citu  ex3_point.citu
+│   ├── errors/        programs that must be rejected
+│   └── output/        .tok .tree .ptree .trace files + ll1_table.txt
+└── src/
+    ├── common/citu.h  symbols, Token, file helpers, run_next_module()
+    ├── lexer/lexer.c  Module 2a
+    └── parser/parser.c  Module 2b
+```
+
+## 5.3 Build and run
+
+```
+make                                  # builds bin/lexer and bin/parser
+./bin/lexer examples/ex1_sum.citu out # lexer writes out/ex1_sum.tok, then starts the parser
+make examples                         # runs every example into examples/output/
+```

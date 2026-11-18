@@ -1,0 +1,47 @@
+// Example 2: global array, khali (void) function, agar / magar (if / else),
+// nested blocks. Finds the highest mark and counts passes and fails.
+
+int16 marks[5];
+
+khali bharo()
+shuro
+    marks[0] meindalo 45;
+    marks[1] meindalo 72;
+    marks[2] meindalo 38;
+    marks[3] meindalo 91;
+    marks[4] meindalo 60;
+khatam
+
+int16 main()
+shuro
+    int16 i;
+    int16 max;
+    int16 pass;
+    int16 fail;
+
+    bharo();
+    max meindalo marks[0];
+    pass meindalo 0;
+    fail meindalo 0;
+    i meindalo 0;
+
+    jabtak (i < 5)
+    shuro
+        agar (marks[i] > max)
+        shuro
+            max meindalo marks[i];
+        khatam
+
+        agar (marks[i] > 49)
+        shuro
+            pass meindalo pass + 1;
+        khatam
+        magar
+        shuro
+            fail meindalo fail + 1;
+        khatam
+
+        i meindalo i + 1;
+    khatam
+    wapis max;
+khatam

@@ -1,0 +1,9 @@
+// Should be REJECTED by the lexer: '@' is not a Citu character,
+// and 9abc is a malformed number.
+
+int32 main()
+shuro
+    int32 x;
+    x meindalo 9abc;
+    x meindalo x @ 2;
+khatam

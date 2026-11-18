@@ -1,0 +1,56 @@
+# Citu Compiler
+
+A compiler for **Citu (C2)**, a small C-like language with Urdu keywords, written in C for the Compiler Construction course at ITU Lahore.
+
+- **Student:** Mishaal Mustazhar, BSCS23198
+- **Design document:** [`doc/Citu_Compiler_Design.md`](doc/Citu_Compiler_Design.md) ([PDF](doc/Citu_Compiler_Design.pdf))
+
+```
+// Citu at a glance
+int32 main()
+shuro
+    int32 i;
+    i meindalo 0;
+    jabtak (i < 10)
+    shuro
+        agar (i = 5) shuro nikal; khatam
+        magar shuro i meindalo i + 1; khatam
+    khatam
+    wapis i;
+khatam
+```
+
+| Citu | C |
+|---|---|
+| `jabtak` | `while` |
+| `agar` / `magar` | `if` / `else` |
+| `nikal` | `break` |
+| `wapis` | `return` |
+| `dhancha` | `struct` |
+| `khali` | `void` |
+| `shuro` / `khatam` | `{` / `}` (mandatory) |
+| `meindalo` | `=` (assignment) |
+
+## Modules
+
+Each module is a separate program. It reads a file, writes a file, then starts the next module.
+
+| Phase | Module | Status |
+|---|---|---|
+| 1 | Docs and design | done |
+| 2 | Lexer + Parser | done |
+| 3 | Semantic analysis | planned |
+| 4 | Code generation 1 (intermediate) | planned |
+| 5 | Code generation 2 | planned |
+| 6 | Optimizer 1 | planned |
+| 7 | Optimizer 2 | planned |
+| 8 | Create executable | planned |
+| 9 | Linker | planned |
+
+## Build and run
+
+```
+make                                   # bin/lexer, bin/parser
+./bin/lexer examples/ex1_sum.citu out  # lexer -> out/ex1_sum.tok -> parser -> out/ex1_sum.tree
+make examples                          # all examples -> examples/output/
+```

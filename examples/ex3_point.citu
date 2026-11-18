@@ -1,0 +1,47 @@
+// Example 3: dhancha (struct), member access, nikal (break),
+// float and char declarations, function call inside an expression.
+
+dhancha Point
+shuro
+    int32 x;
+    int32 y;
+khatam;
+
+dhancha Point origin;
+
+int32 farq(int32 a, int32 b)
+shuro
+    agar (a > b)
+    shuro
+        wapis a - b;
+    khatam
+    magar
+    shuro
+        wapis b - a;
+    khatam
+khatam
+
+int32 main()
+shuro
+    dhancha Point p;
+    float speed;
+    char grade;
+    int32 steps;
+
+    p.x meindalo 3;
+    p.y meindalo 7;
+    steps meindalo 0;
+
+    jabtak (1 = 1)
+    shuro
+        p.x meindalo p.x + 1;
+        steps meindalo steps + 1;
+        agar (p.x = p.y)
+        shuro
+            nikal;
+        khatam
+    khatam
+
+    speed meindalo 2.5;
+    wapis farq(p.x, origin.y) + steps;
+khatam

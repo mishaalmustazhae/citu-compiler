@@ -1,0 +1,23 @@
+// Example 1: functions, parameters, jabtak (while), arithmetic, wapis (return)
+// jama(n) adds 1 + 2 + ... + n
+
+int32 jama(int32 n)
+shuro
+    int32 i;
+    int32 total;
+    i meindalo 1;
+    total meindalo 0;
+    jabtak (i < n + 1)
+    shuro
+        total meindalo total + i;
+        i meindalo i + 1;
+    khatam
+    wapis total;
+khatam
+
+int32 main()
+shuro
+    int32 result;
+    result meindalo jama(10);
+    wapis 0;
+khatam
