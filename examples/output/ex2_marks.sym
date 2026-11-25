@@ -1,0 +1,24 @@
+# CITU-SYMTAB v1 input=examples/output/ex2_marks.tree
+# SCOPE	ID	PARENT	KIND	OWNER
+SCOPE	0	-1	global	-
+SCOPE	1	0	func	bharo
+SCOPE	2	0	func	main
+SCOPE	3	2	block	main
+SCOPE	4	3	block	main
+SCOPE	5	3	block	main
+SCOPE	6	3	block	main
+# STRUCT	NAME	SIZE	NFIELDS
+# FIELD	STRUCT	NAME	TYPE	OFFSET
+# FUNC	NAME	RETTYPE	NPARAMS	PARAMTYPES	FRAMESIZE
+FUNC	bharo	khali	0	-	0
+FUNC	main	int16	0	-	8
+# SYM	ID	NAME	KIND	TYPE	SCOPE	LINE	OFFSET	SIZE
+SYM	0	bharo	func	khali	0	6	-1	0
+SYM	1	main	func	int16	0	15	-1	0
+SYM	2	marks	var	int16[5]	0	4	0	10
+SYM	3	i	var	int16	2	17	0	2
+SYM	4	max	var	int16	2	18	2	2
+SYM	5	pass	var	int16	2	19	4	2
+SYM	6	fail	var	int16	2	20	6	2
+# GLOBALS size=12
+# END scopes=7 symbols=7 errors=0 warnings=0

@@ -1,0 +1,189 @@
+# CITU-ATREE v1 input=examples/output/ex1_sum.tree
+# DEPTH	N	NONTERMINAL	PROD	TYPE	SYMID
+# DEPTH	T	TOKEN	LINE	COL	LEXEME	TYPE	SYMID
+0	N	Program	1	-	-
+1	N	TopList	2	-	-
+2	N	TopDecl	4	-	-
+3	N	Type	33	int32	-
+4	T	int32	4	1	int32	-	-
+3	T	id	4	7	jama	int32	0
+3	N	TopTail	7	-	-
+4	T	(	4	11	(	-	-
+4	N	Params	13	-	-
+5	N	Param	17	-	-
+6	N	Type	33	int32	-
+7	T	int32	4	12	int32	-	-
+6	T	id	4	18	n	int32	2
+5	N	ParamList	16	-	-
+4	T	)	4	19	)	-	-
+4	N	Block	18	-	-
+5	T	shuro	5	1	shuro	-	-
+5	N	StmtList	19	-	-
+6	N	Stmt	21	-	-
+7	N	Decl	28	-	-
+8	N	Type	33	int32	-
+9	T	int32	6	5	int32	-	-
+8	T	id	6	11	i	int32	3
+8	N	DeclTail	31	-	-
+9	T	;	6	12	;	-	-
+6	N	StmtList	19	-	-
+7	N	Stmt	21	-	-
+8	N	Decl	28	-	-
+9	N	Type	33	int32	-
+10	T	int32	7	5	int32	-	-
+9	T	id	7	11	total	int32	4
+9	N	DeclTail	31	-	-
+10	T	;	7	16	;	-	-
+7	N	StmtList	19	-	-
+8	N	Stmt	26	-	-
+9	N	IdStmt	46	-	-
+10	T	id	8	5	i	int32	3
+10	N	IdTail	48	-	-
+11	N	Access	51	-	-
+11	T	meindalo	8	7	meindalo	-	-
+11	N	Expr	56	int32	-
+12	N	Factor	61	int32	-
+13	T	num	8	16	1	int32	-
+12	N	ExprT	59	-	-
+10	T	;	8	17	;	-	-
+8	N	StmtList	19	-	-
+9	N	Stmt	26	-	-
+10	N	IdStmt	46	-	-
+11	T	id	9	5	total	int32	4
+11	N	IdTail	48	-	-
+12	N	Access	51	-	-
+12	T	meindalo	9	11	meindalo	-	-
+12	N	Expr	56	int32	-
+13	N	Factor	61	int32	-
+14	T	num	9	20	0	int32	-
+13	N	ExprT	59	-	-
+11	T	;	9	21	;	-	-
+9	N	StmtList	19	-	-
+10	N	Stmt	22	-	-
+11	N	While	38	-	-
+12	T	jabtak	10	5	jabtak	-	-
+12	T	(	10	12	(	-	-
+12	N	Cond	52	bool	-
+13	N	Expr	56	int32	-
+14	N	Factor	60	int32	-
+15	T	id	10	13	i	int32	3
+15	N	FactorTail	66	-	-
+14	N	ExprT	59	-	-
+13	N	Rel	53	-	-
+14	T	<	10	15	<	-	-
+13	N	Expr	56	int32	-
+14	N	Factor	60	int32	-
+15	T	id	10	17	n	int32	2
+15	N	FactorTail	66	-	-
+14	N	ExprT	57	-	-
+15	T	+	10	19	+	-	-
+15	N	Factor	61	int32	-
+16	T	num	10	21	1	int32	-
+15	N	ExprT	59	-	-
+12	T	)	10	22	)	-	-
+12	N	Block	18	-	-
+13	T	shuro	11	5	shuro	-	-
+13	N	StmtList	19	-	-
+14	N	Stmt	26	-	-
+15	N	IdStmt	46	-	-
+16	T	id	12	9	total	int32	4
+16	N	IdTail	48	-	-
+17	N	Access	51	-	-
+17	T	meindalo	12	15	meindalo	-	-
+17	N	Expr	56	int32	-
+18	N	Factor	60	int32	-
+19	T	id	12	24	total	int32	4
+19	N	FactorTail	66	-	-
+18	N	ExprT	57	-	-
+19	T	+	12	30	+	-	-
+19	N	Factor	60	int32	-
+20	T	id	12	32	i	int32	3
+20	N	FactorTail	66	-	-
+19	N	ExprT	59	-	-
+16	T	;	12	33	;	-	-
+14	N	StmtList	19	-	-
+15	N	Stmt	26	-	-
+16	N	IdStmt	46	-	-
+17	T	id	13	9	i	int32	3
+17	N	IdTail	48	-	-
+18	N	Access	51	-	-
+18	T	meindalo	13	11	meindalo	-	-
+18	N	Expr	56	int32	-
+19	N	Factor	60	int32	-
+20	T	id	13	20	i	int32	3
+20	N	FactorTail	66	-	-
+19	N	ExprT	57	-	-
+20	T	+	13	22	+	-	-
+20	N	Factor	61	int32	-
+21	T	num	13	24	1	int32	-
+20	N	ExprT	59	-	-
+17	T	;	13	25	;	-	-
+15	N	StmtList	20	-	-
+13	T	khatam	14	5	khatam	-	-
+10	N	StmtList	19	-	-
+11	N	Stmt	25	-	-
+12	N	Return	43	-	-
+13	T	wapis	15	5	wapis	-	-
+13	N	RetVal	44	-	-
+14	N	Expr	56	int32	-
+15	N	Factor	60	int32	-
+16	T	id	15	11	total	int32	4
+16	N	FactorTail	66	-	-
+15	N	ExprT	59	-	-
+13	T	;	15	16	;	-	-
+11	N	StmtList	20	-	-
+5	T	khatam	16	1	khatam	-	-
+2	N	TopList	2	-	-
+3	N	TopDecl	4	-	-
+4	N	Type	33	int32	-
+5	T	int32	18	1	int32	-	-
+4	T	id	18	7	main	int32	1
+4	N	TopTail	7	-	-
+5	T	(	18	11	(	-	-
+5	N	Params	14	-	-
+5	T	)	18	12	)	-	-
+5	N	Block	18	-	-
+6	T	shuro	19	1	shuro	-	-
+6	N	StmtList	19	-	-
+7	N	Stmt	21	-	-
+8	N	Decl	28	-	-
+9	N	Type	33	int32	-
+10	T	int32	20	5	int32	-	-
+9	T	id	20	11	result	int32	5
+9	N	DeclTail	31	-	-
+10	T	;	20	17	;	-	-
+7	N	StmtList	19	-	-
+8	N	Stmt	26	-	-
+9	N	IdStmt	46	-	-
+10	T	id	21	5	result	int32	5
+10	N	IdTail	48	-	-
+11	N	Access	51	-	-
+11	T	meindalo	21	12	meindalo	-	-
+11	N	Expr	56	int32	-
+12	N	Factor	60	int32	-
+13	T	id	21	21	jama	int32	0
+13	N	FactorTail	63	-	-
+14	T	(	21	25	(	-	-
+14	N	Args	67	-	-
+15	N	Expr	56	int32	-
+16	N	Factor	61	int32	-
+17	T	num	21	26	10	int32	-
+16	N	ExprT	59	-	-
+15	N	ArgList	70	-	-
+14	T	)	21	28	)	-	-
+12	N	ExprT	59	-	-
+10	T	;	21	29	;	-	-
+8	N	StmtList	19	-	-
+9	N	Stmt	25	-	-
+10	N	Return	43	-	-
+11	T	wapis	22	5	wapis	-	-
+11	N	RetVal	44	-	-
+12	N	Expr	56	int32	-
+13	N	Factor	61	int32	-
+14	T	num	22	11	0	int32	-
+13	N	ExprT	59	-	-
+11	T	;	22	12	;	-	-
+9	N	StmtList	20	-	-
+6	T	khatam	23	1	khatam	-	-
+3	N	TopList	3	-	-
+# END nodes=185 errors=0 warnings=0

@@ -1,5 +1,5 @@
 ---
-title: "Citu Compiler: Design Document (Phase 1)"
+title: "Citu Compiler: Design Document"
 subtitle: "Compiler Construction, Information Technology University, Lahore"
 author: "Mishaal Mustazhar (BSCS23198)"
 date: "November 2026"
@@ -31,7 +31,7 @@ If a module finds an error, it writes what it can, prints the error, exits with 
 | 1 | Docs and design | n/a | n/a | this document | n/a | Phase 1, done |
 | 2a | Lexer | `bin/lexer` | `prog.citu` | `prog.tok` | parser | Phase 2, done |
 | 2b | Parser | `bin/parser` | `prog.tok` | `prog.tree`, `prog.ptree`, `prog.trace`, `ll1_table.txt` | semantic | Phase 2, done |
-| 3 | Semantic analysis | `bin/semantic` | `prog.tree` | `prog.sym`, `prog.atree` | icg | planned |
+| 3 | Semantic analysis | `bin/semantic` | `prog.tree` | `prog.sym`, `prog.atree` | icg | Phase 3, done |
 | 4 | Code generation 1 (intermediate) | `bin/icg` | `prog.atree`, `prog.sym` | `prog.tac` | opt1 | planned |
 | 5 | Optimizer 1 (machine-independent) | `bin/opt1` | `prog.tac` | `prog.otac` | codegen | planned |
 | 6 | Code generation 2 (target) | `bin/codegen` | `prog.otac` (or `prog.tac`), `prog.sym` | `prog.asm` | opt2 | planned |
@@ -206,10 +206,11 @@ khatam
 
 ## 1.4 Negative tests
 
-`examples/errors/` holds two programs that must be **rejected**:
+`examples/errors/` holds three programs that must be **rejected**:
 
 - `no_braces.citu` has an `agar` whose body is a single statement without `shuro … khatam`. The parser stops with `Syntax error (line 9, col 9): unexpected 'x' in Block; expected one of: shuro`. This is the "no if without braces" rule enforced by the grammar.
 - `bad_chars.citu` contains `9abc` and `@`. The lexer reports both, writes them as `ERROR` tokens, and does not start the parser.
+- `sem_errors.citu` is syntactically valid, so the lexer and parser accept it. It breaks every semantic rule once: the semantic module reports 19 errors and 8 warnings (§3.4.1), each on its own commented line, and does not start the next module.
 
 # 2. Citu Language Grammar
 
@@ -465,20 +466,48 @@ ArgList    : )=70 ,=69
 
 **Parsing algorithm:** let `X` be the top of the stack and `a` the current token. If both are `$`, accept. If `X` is a terminal, it must equal `a`: copy the lexeme into its node, then pop and advance. If `X` is a non-terminal, look up `p = table[X][a]` (error if it's -1), create one child node per symbol in `G[p].rhs`, pop `X`, and push the right-hand side in reverse.
 
-## 3.4 Semantic analysis (designed, Module 3)
+## 3.4 Semantic analysis (implemented, Module 3)
 
 | Structure | Definition | Purpose |
 |---|---|---|
-| Tree reader | rebuilds `Node` from `.tree` using the DEPTH column and a stack of open parents | Restores the parser's tree from the file. |
-| Type | `typedef struct { BaseType base; int array_len; int struct_id; } Type;` where `BaseType = INT16, INT32, UINT16, UINT32, FLOAT, CHAR, VOID, STRUCT` | `array_len` is 0 for a scalar. |
-| Symbol | `typedef struct Symbol { int id; char name[32]; SymKind kind; Type type; int scope; int line; int offset; int size; struct Symbol *next; } Symbol;` with `SymKind = VAR, PARAM, FUNC, STRUCT_TYPE, FIELD` | One declared name. `next` chains entries in the same hash bucket. |
-| Scope | `typedef struct { int id, parent, level; char kind[8]; Symbol *bucket[211]; int next_offset; } Scope;` | Hash table with separate chaining (211 buckets). The kind is `global`, `func` or `block`. |
-| Scope stack | `int scope_stack[64]; int top;` | Lookup walks from the innermost scope outwards. A new scope is pushed at each function and each `Block`, and popped at `khatam`. |
-| Struct table | `typedef struct { char name[32]; int nfields; Symbol *field[32]; int size; } StructDef;` | Field types and offsets, used by `.` checks and by the code generator. |
-| Function signature | `typedef struct { char name[32]; Type ret; int nparams; Type param[16]; } FuncSig;` | Checks argument count and types at calls, and `wapis` against the return type. |
-| Loop depth | `int loop_depth` | `nikal` is an error when it's 0. |
+| Tree node | `typedef struct Node { Sym sym; int is_t, prod; char lex[64]; int line, col; int nkids; struct Node *kid[8]; char type[48]; int symid; } Node;` | The parser's node plus two annotation fields, `type` and `symid`, which are written out as `.atree`. |
+| Tree reader | a stack `Node *stack[512]` indexed by depth | Rebuilds the tree from `.tree`: the parent of a line at depth d is `stack[d-1]`. |
+| Type | `typedef struct { Base base; int array_len; int struct_id; } Type;` where `Base = ERR, CHAR, INT16, UINT16, INT32, UINT32, FLOAT, VOID, STRUCT, INTLIT, FLOATLIT` | `array_len` is 0 for a scalar. `INTLIT`/`FLOATLIT` are the types of number literals, which fit any integer/float type. `ERR` stops one error from causing a chain of follow-on errors. |
+| Symbol | `typedef struct Symbol { int id; char name[32]; Kind kind; Type type; int scope, line, col, offset, size, uses, func; struct Symbol *next; } Symbol;` with `Kind = VAR, PARAM, FUNC` | One declared name. `next` chains entries in the same hash bucket. `uses` counts reads and writes, for the unused-variable warning. `func` indexes the function table. |
+| Scope | `typedef struct { int id, parent, level; char kind[8]; char owner[32]; Symbol *bucket[211]; } Scope;` | Hash table with separate chaining (211 buckets, djb2 hash). The kind is `global`, `func` or `block`, and `owner` is the enclosing function. |
+| Scope stack | `int sstack[64]; int stop;` | Lookup walks from the innermost scope outwards. A function pushes a `func` scope that holds its parameters and the top level of its body. Every other `Block` (loop, `agar`, `magar`, bare `shuro … khatam`) pushes a `block` scope. |
+| Struct table | `typedef struct { char name[32]; int nfields; Symbol *field[32]; int size, align, line; } StructDef;` | Struct names live here, in their own namespace (like C struct tags). Fields hold types and offsets. |
+| Function table | `typedef struct { char name[32]; Type ret; int nparams; Type param[16]; int symid, framesize, has_return, line; } FuncSig;` | Checks argument count and types at calls, and `wapis` against the return type. |
+| Offsets | `int g_off, f_off` | The next free byte in the global data area and in the current function's frame. Each variable is aligned to its own size (at most 4 bytes). |
+| Loop depth, current function | `int loop_depth, cur_func` | `nikal` is an error when `loop_depth` is 0. `wapis` is checked against `funcs[cur_func]`. |
+| Diagnostics | `char diag[512][200]` plus error and warning counts | Printed to stderr and also kept as `#` comment lines in `.sym`. |
 
-**Type sizes (bytes):** int16 = 2, uint16 = 2, int32 = 4, uint32 = 4, float = 4, char = 1. An array is `len × element size`. A struct is the sum of its fields, each aligned to its own size.
+**Type sizes (bytes):** int16 = 2, uint16 = 2, int32 = 4, uint32 = 4, float = 4, char = 1. An array is `len × element size`. A struct is the sum of its fields, each aligned to its own size, and the total is rounded up to the largest field alignment.
+
+**Two passes.** Pass 1 records every struct definition and function signature, so a function can be called before its definition and can call itself. Pass 2 walks the program in source order: it declares globals as it meets them and checks each function body with the scope stack. Variables must be declared before they are used.
+
+### 3.4.1 Semantic rules checked
+
+| # | Check | Severity |
+|---|---|---|
+| 1 | Name declared twice in the same scope (variable, parameter, function, global). A name in an inner block may shadow an outer one. | error |
+| 2 | Use of an undeclared variable, or a call to an undeclared function | error |
+| 3 | Struct defined twice, two fields with the same name, struct with no fields | error |
+| 4 | Variable of an unknown struct type, or of a struct defined later in the file | error |
+| 5 | Array size not a whole number, or outside 1..65535 | error |
+| 6 | Indexing something that is not an array; using an array without an index; float index | error |
+| 7 | `.field` on something that is not a struct; struct has no such field; whole struct used as a value or assigned | error |
+| 8 | Calling something that is not a function; a function used as a variable | error |
+| 9 | Wrong number of arguments | error |
+| 10 | `khali` (void) function used inside an expression | error |
+| 11 | `wapis` with a value in a `khali` function; `wapis;` with no value in a non-`khali` function | error |
+| 12 | `nikal` outside a `jabtak` loop | error |
+| 13 | No function named `main` | error |
+| 14 | Float value stored into an integer (assignment, argument, return) | warning |
+| 15 | Wider integer stored into a narrower one (e.g. int32 into int16), or a literal that doesn't fit (e.g. 70000 into int16) | warning |
+| 16 | Variable declared but never used; non-`khali` function with no `wapis`; `main` taking parameters | warning |
+
+**Type rules.** All six types are numeric, so `+`, `-`, `<`, `>` and `=` work on any mix of them. The result of `a + b` or `a - b` has the wider of the two types, ranked char < int16 < uint16 < int32 < uint32 < float. A number literal takes the type of the other operand. A condition (`Cond`) gets type `bool`. Errors stop the pipeline. Warnings are reported, but the next module still runs.
 
 ## 3.5 Code generation 1: intermediate code (designed, Module 4)
 
@@ -577,41 +606,78 @@ This is the parse tree, written in **pre-order** with one node per line. It is t
   ```
 - **`ll1_table.txt`**: the numbered grammar, FIRST/FOLLOW sets and the LL(1) table, regenerated on every run.
 
-## 4.3 Semantic output: `prog.sym` (designed)
+## 4.3 Semantic output: `prog.sym` (implemented)
 
-A record-oriented symbol table. The first field says what kind of record each line is.
+A record-oriented symbol table. The first field says what kind of record each line is. This is the real output for `ex3_point.citu`:
 
 ```
-# CITU-SYMTAB v1 input=out/ex3_point.tree
+# CITU-SYMTAB v1 input=examples/output/ex3_point.tree
 # SCOPE→ID→PARENT→KIND→OWNER
 SCOPE→0→-1→global→-
 SCOPE→1→0→func→farq
-SCOPE→2→0→func→main
+SCOPE→2→1→block→farq
+SCOPE→3→1→block→farq
+SCOPE→4→0→func→main
+SCOPE→5→4→block→main
+SCOPE→6→5→block→main
 # STRUCT→NAME→SIZE→NFIELDS
-STRUCT→Point→8→2
 # FIELD→STRUCT→NAME→TYPE→OFFSET
+STRUCT→Point→8→2
 FIELD→Point→x→int32→0
 FIELD→Point→y→int32→4
 # FUNC→NAME→RETTYPE→NPARAMS→PARAMTYPES→FRAMESIZE
 FUNC→farq→int32→2→int32,int32→8
 FUNC→main→int32→0→-→20
 # SYM→ID→NAME→KIND→TYPE→SCOPE→LINE→OFFSET→SIZE
-SYM→0→origin→var→struct Point→0→9→0→8
-SYM→1→a→param→int32→1→11→0→4
-SYM→5→speed→var→float→2→26→8→4
+SYM→0→farq→func→int32→0→12→-1→0
+SYM→1→main→func→int32→0→24→-1→0
+SYM→2→origin→var→struct Point→0→10→0→8
+SYM→3→a→param→int32→1→12→0→4
+SYM→4→b→param→int32→1→12→4→4
+SYM→5→p→var→struct Point→4→26→0→8
+SYM→6→speed→var→float→4→27→8→4
+SYM→7→grade→var→char→4→28→12→1
+SYM→8→steps→var→int32→4→29→16→4
+# GLOBALS size=8
+# 28:10: warning: variable 'grade' is declared but never used
+# END scopes=7 symbols=9 errors=0 warnings=1
+```
+
+| Record | Fields |
+|---|---|
+| `SCOPE` | id, parent scope id (-1 for global), kind (`global`/`func`/`block`), owning function |
+| `STRUCT` / `FIELD` | struct name, size in bytes, field count / struct, field name, type, byte offset inside the struct |
+| `FUNC` | name, return type (`khali` for void), parameter count, comma-separated parameter types (`-` if none), frame size in bytes (parameters + all locals, rounded up to 4) |
+| `SYM` | id (referenced by SYMID in `.atree`), name, kind (`var`/`param`/`func`), type, scope id, declaration line, byte offset (in the global data area for scope 0, otherwise in the function's frame; -1 for functions), size in bytes |
+| `# GLOBALS size=n` | total size of the global data area |
+| `# line:col: error/warning: …` | every diagnostic, as a comment |
+
+TYPE is written as a base type (`int16 … char`, `khali`), `struct <Name>`, or `<base>[<len>]` for arrays (e.g. `int16[5]`).
+
+## 4.4 Semantic output: `prog.atree` (implemented)
+
+The same format as `.tree`, with two extra fields at the end of every row: **TYPE** (the type the node evaluates to, or `-`) and **SYMID** (the `SYM` id that an `id` token refers to, or `-`). Annotated nodes:
+
+- **`id` tokens:** the declared type and SYMID. For a call, this is the return type. For a field after `.`, it is the field's type.
+- **`num` tokens:** `int32` or `float`
+- **`Type`, `Factor` and `Expr` nodes:** their type
+- **`Cond` nodes:** `bool`
+
+Diagnostics go to stderr as `line:col: error: message`, and `# END` reports the counts. The next module is started only if `errors=0`.
+
+```
+# CITU-ATREE v1 input=examples/output/ex1_sum.tree
+# DEPTH→N→NONTERMINAL→PROD→TYPE→SYMID
+# DEPTH→T→TOKEN→LINE→COL→LEXEME→TYPE→SYMID
 ...
-# END scopes=3 symbols=7 errors=0
-```
-
-TYPE is written as a base type, `struct <Name>`, or `<base>[<len>]` for arrays (e.g. `int16[5]`). OFFSET is relative to the start of the global data area (scope 0) or of the function's frame (other scopes).
-
-## 4.4 Semantic output: `prog.atree` (designed)
-
-The same format as `.tree`, with two extra fields on every row: **TYPE** (the type the node evaluates to, or `-`) and **SYMID** (the `SYM` id that an `id` token refers to, or `-`). Errors are not written here. They go to stderr as `line:col: error: message`, and `# END` reports the error count. The next module is started only if that count is 0.
-
-```
-# CITU-ATREE v1 input=out/ex1_sum.tree
-5→T→id→12→9→total→int32→2
+3→T→id→4→7→jama→int32→0
+6→T→id→4→18→n→int32→2
+9→T→id→7→11→total→int32→4
+11→N→Expr→56→int32→-
+12→N→Factor→61→int32→-
+12→N→Cond→52→bool→-
+...
+# END nodes=185 errors=0 warnings=0
 ```
 
 ## 4.5 Code generation 1 output: `prog.tac` (designed)
@@ -718,6 +784,7 @@ Each phase is submitted as its own commit:
 |---|---|
 | Phase 1: Docs and design | `doc/` (this document), `examples/*.citu`, `README.md` |
 | Phase 2: Lexer + Parser | `src/common/citu.h`, `src/lexer/lexer.c`, `src/parser/parser.c`, `Makefile`, `examples/output/` |
+| Phase 3: Semantic analysis | `src/semantic/semantic.c`, `examples/errors/sem_errors.citu`, `.sym`/`.atree` outputs, this document updated |
 
 ## 5.2 Repository layout
 
@@ -731,17 +798,18 @@ citu-compiler/
 ├── examples/
 │   ├── ex1_sum.citu  ex2_marks.citu  ex3_point.citu
 │   ├── errors/        programs that must be rejected
-│   └── output/        .tok .tree .ptree .trace files + ll1_table.txt
+│   └── output/        .tok .tree .ptree .trace .sym .atree files + ll1_table.txt
 └── src/
     ├── common/citu.h  symbols, Token, file helpers, run_next_module()
     ├── lexer/lexer.c  Module 2a
-    └── parser/parser.c  Module 2b
+    ├── parser/parser.c  Module 2b
+    └── semantic/semantic.c  Module 3
 ```
 
 ## 5.3 Build and run
 
 ```
-make                                  # builds bin/lexer and bin/parser
-./bin/lexer examples/ex1_sum.citu out # lexer writes out/ex1_sum.tok, then starts the parser
+make                                  # builds bin/lexer, bin/parser, bin/semantic
+./bin/lexer examples/ex1_sum.citu out # lexer -> parser -> semantic, each starting the next
 make examples                         # runs every example into examples/output/
 ```

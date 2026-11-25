@@ -1,0 +1,30 @@
+# CITU-SYMTAB v1 input=examples/output/ex3_point.tree
+# SCOPE	ID	PARENT	KIND	OWNER
+SCOPE	0	-1	global	-
+SCOPE	1	0	func	farq
+SCOPE	2	1	block	farq
+SCOPE	3	1	block	farq
+SCOPE	4	0	func	main
+SCOPE	5	4	block	main
+SCOPE	6	5	block	main
+# STRUCT	NAME	SIZE	NFIELDS
+# FIELD	STRUCT	NAME	TYPE	OFFSET
+STRUCT	Point	8	2
+FIELD	Point	x	int32	0
+FIELD	Point	y	int32	4
+# FUNC	NAME	RETTYPE	NPARAMS	PARAMTYPES	FRAMESIZE
+FUNC	farq	int32	2	int32,int32	8
+FUNC	main	int32	0	-	20
+# SYM	ID	NAME	KIND	TYPE	SCOPE	LINE	OFFSET	SIZE
+SYM	0	farq	func	int32	0	12	-1	0
+SYM	1	main	func	int32	0	24	-1	0
+SYM	2	origin	var	struct Point	0	10	0	8
+SYM	3	a	param	int32	1	12	0	4
+SYM	4	b	param	int32	1	12	4	4
+SYM	5	p	var	struct Point	4	26	0	8
+SYM	6	speed	var	float	4	27	8	4
+SYM	7	grade	var	char	4	28	12	1
+SYM	8	steps	var	int32	4	29	16	4
+# GLOBALS size=8
+# 28:10: warning: variable 'grade' is declared but never used
+# END scopes=7 symbols=9 errors=0 warnings=1

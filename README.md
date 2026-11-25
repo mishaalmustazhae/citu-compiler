@@ -39,7 +39,7 @@ Each module is a separate program. It reads a file, writes a file, then starts t
 |---|---|---|
 | 1 | Docs and design | done |
 | 2 | Lexer + Parser | done |
-| 3 | Semantic analysis | planned |
+| 3 | Semantic analysis | done |
 | 4 | Code generation 1 (intermediate) | planned |
 | 5 | Code generation 2 | planned |
 | 6 | Optimizer 1 | planned |
@@ -50,7 +50,7 @@ Each module is a separate program. It reads a file, writes a file, then starts t
 ## Build and run
 
 ```
-make                                   # bin/lexer, bin/parser
-./bin/lexer examples/ex1_sum.citu out  # lexer -> out/ex1_sum.tok -> parser -> out/ex1_sum.tree
+make                                   # bin/lexer, bin/parser, bin/semantic
+./bin/lexer examples/ex1_sum.citu out  # .citu -> lexer -> .tok -> parser -> .tree -> semantic -> .sym + .atree
 make examples                          # all examples -> examples/output/
 ```

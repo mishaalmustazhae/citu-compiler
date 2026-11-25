@@ -1,0 +1,20 @@
+# CITU-SYMTAB v1 input=examples/output/ex1_sum.tree
+# SCOPE	ID	PARENT	KIND	OWNER
+SCOPE	0	-1	global	-
+SCOPE	1	0	func	jama
+SCOPE	2	1	block	jama
+SCOPE	3	0	func	main
+# STRUCT	NAME	SIZE	NFIELDS
+# FIELD	STRUCT	NAME	TYPE	OFFSET
+# FUNC	NAME	RETTYPE	NPARAMS	PARAMTYPES	FRAMESIZE
+FUNC	jama	int32	1	int32	12
+FUNC	main	int32	0	-	4
+# SYM	ID	NAME	KIND	TYPE	SCOPE	LINE	OFFSET	SIZE
+SYM	0	jama	func	int32	0	4	-1	0
+SYM	1	main	func	int32	0	18	-1	0
+SYM	2	n	param	int32	1	4	0	4
+SYM	3	i	var	int32	1	6	4	4
+SYM	4	total	var	int32	1	7	8	4
+SYM	5	result	var	int32	3	20	0	4
+# GLOBALS size=0
+# END scopes=4 symbols=6 errors=0 warnings=0

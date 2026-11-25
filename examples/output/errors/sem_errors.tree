@@ -1,0 +1,496 @@
+# CITU-TREE v1 input=examples/output/errors/sem_errors.tok
+# DEPTH	N	NONTERMINAL	PROD
+# DEPTH	T	TOKEN	LINE	COL	LEXEME
+0	N	Program	1
+1	N	TopList	2
+2	N	TopDecl	6
+3	T	dhancha	4	1	dhancha
+3	T	id	4	9	Point
+3	N	StructTail	9
+4	T	shuro	5	1	shuro
+4	N	FieldList	11
+5	N	Type	33
+6	T	int32	6	5	int32
+5	T	id	6	11	x
+5	N	DeclTail	31
+6	T	;	6	12	;
+5	N	FieldList	11
+6	N	Type	33
+7	T	int32	7	5	int32
+6	T	id	7	11	x
+6	N	DeclTail	31
+7	T	;	7	12	;
+6	N	FieldList	12
+4	T	khatam	8	1	khatam
+4	T	;	8	7	;
+2	N	TopList	2
+3	N	TopDecl	6
+4	T	dhancha	10	1	dhancha
+4	T	id	10	9	Shape
+4	N	StructTail	10
+5	T	id	10	15	s
+5	T	;	10	16	;
+3	N	TopList	2
+4	N	TopDecl	4
+5	N	Type	32
+6	T	int16	11	1	int16
+5	T	id	11	7	g
+5	N	TopTail	8
+6	N	DeclTail	30
+7	T	[	11	8	[
+7	T	num	11	9	0
+7	T	]	11	10	]
+7	T	;	11	11	;
+4	N	TopList	2
+5	N	TopDecl	4
+6	N	Type	32
+7	T	int16	12	1	int16
+6	T	id	12	7	count
+6	N	TopTail	8
+7	N	DeclTail	31
+8	T	;	12	12	;
+5	N	TopList	2
+6	N	TopDecl	4
+7	N	Type	32
+8	T	int16	13	1	int16
+7	T	id	13	7	count
+7	N	TopTail	8
+8	N	DeclTail	31
+9	T	;	13	12	;
+6	N	TopList	2
+7	N	TopDecl	5
+8	T	khali	15	1	khali
+8	T	id	15	7	log
+8	T	(	15	10	(
+8	N	Params	13
+9	N	Param	17
+10	N	Type	33
+11	T	int32	15	11	int32
+10	T	id	15	17	v
+9	N	ParamList	16
+8	T	)	15	18	)
+8	N	Block	18
+9	T	shuro	16	1	shuro
+9	N	StmtList	19
+10	N	Stmt	25
+11	N	Return	43
+12	T	wapis	17	5	wapis
+12	N	RetVal	44
+13	N	Expr	56
+14	N	Factor	60
+15	T	id	17	11	v
+15	N	FactorTail	66
+14	N	ExprT	59
+12	T	;	17	12	;
+10	N	StmtList	20
+9	T	khatam	18	1	khatam
+7	N	TopList	2
+8	N	TopDecl	4
+9	N	Type	33
+10	T	int32	20	1	int32
+9	T	id	20	7	add
+9	N	TopTail	7
+10	T	(	20	10	(
+10	N	Params	13
+11	N	Param	17
+12	N	Type	33
+13	T	int32	20	11	int32
+12	T	id	20	17	a
+11	N	ParamList	15
+12	T	,	20	18	,
+12	N	Param	17
+13	N	Type	33
+14	T	int32	20	20	int32
+13	T	id	20	26	b
+12	N	ParamList	16
+10	T	)	20	27	)
+10	N	Block	18
+11	T	shuro	21	1	shuro
+11	N	StmtList	19
+12	N	Stmt	25
+13	N	Return	43
+14	T	wapis	22	5	wapis
+14	N	RetVal	45
+14	T	;	22	10	;
+12	N	StmtList	20
+11	T	khatam	23	1	khatam
+8	N	TopList	2
+9	N	TopDecl	4
+10	N	Type	33
+11	T	int32	25	1	int32
+10	T	id	25	7	noret
+10	N	TopTail	7
+11	T	(	25	12	(
+11	N	Params	14
+11	T	)	25	13	)
+11	N	Block	18
+12	T	shuro	26	1	shuro
+12	N	StmtList	19
+13	N	Stmt	21
+14	N	Decl	28
+15	N	Type	33
+16	T	int32	27	5	int32
+15	T	id	27	11	t
+15	N	DeclTail	31
+16	T	;	27	12	;
+13	N	StmtList	20
+12	T	khatam	28	1	khatam
+9	N	TopList	2
+10	N	TopDecl	4
+11	N	Type	33
+12	T	int32	30	1	int32
+11	T	id	30	7	main
+11	N	TopTail	7
+12	T	(	30	11	(
+12	N	Params	14
+12	T	)	30	12	)
+12	N	Block	18
+13	T	shuro	31	1	shuro
+13	N	StmtList	19
+14	N	Stmt	21
+15	N	Decl	28
+16	N	Type	33
+17	T	int32	32	5	int32
+16	T	id	32	11	i
+16	N	DeclTail	31
+17	T	;	32	12	;
+14	N	StmtList	19
+15	N	Stmt	21
+16	N	Decl	28
+17	N	Type	32
+18	T	int16	33	5	int16
+17	T	id	33	11	small
+17	N	DeclTail	31
+18	T	;	33	16	;
+15	N	StmtList	19
+16	N	Stmt	21
+17	N	Decl	28
+18	N	Type	36
+19	T	float	34	5	float
+18	T	id	34	11	f
+18	N	DeclTail	31
+19	T	;	34	12	;
+16	N	StmtList	19
+17	N	Stmt	21
+18	N	Decl	29
+19	T	dhancha	35	5	dhancha
+19	T	id	35	13	Point
+19	T	id	35	19	p
+19	T	;	35	20	;
+17	N	StmtList	19
+18	N	Stmt	21
+19	N	Decl	28
+20	N	Type	33
+21	T	int32	36	5	int32
+20	T	id	36	11	arr
+20	N	DeclTail	30
+21	T	[	36	14	[
+21	T	num	36	15	4
+21	T	]	36	16	]
+21	T	;	36	17	;
+18	N	StmtList	19
+19	N	Stmt	26
+20	N	IdStmt	46
+21	T	id	38	5	i
+21	N	IdTail	48
+22	N	Access	51
+22	T	meindalo	38	7	meindalo
+22	N	Expr	56
+23	N	Factor	60
+24	T	id	38	16	y
+24	N	FactorTail	66
+23	N	ExprT	57
+24	T	+	38	18	+
+24	N	Factor	61
+25	T	num	38	20	1
+24	N	ExprT	59
+21	T	;	38	21	;
+19	N	StmtList	19
+20	N	Stmt	26
+21	N	IdStmt	46
+22	T	id	39	5	i
+22	N	IdTail	48
+23	N	Access	51
+23	T	meindalo	39	7	meindalo
+23	N	Expr	56
+24	N	Factor	60
+25	T	id	39	16	add
+25	N	FactorTail	63
+26	T	(	39	19	(
+26	N	Args	67
+27	N	Expr	56
+28	N	Factor	61
+29	T	num	39	20	1
+28	N	ExprT	59
+27	N	ArgList	70
+26	T	)	39	21	)
+24	N	ExprT	59
+22	T	;	39	22	;
+20	N	StmtList	19
+21	N	Stmt	26
+22	N	IdStmt	46
+23	T	id	40	5	i
+23	N	IdTail	48
+24	N	Access	51
+24	T	meindalo	40	7	meindalo
+24	N	Expr	56
+25	N	Factor	60
+26	T	id	40	16	log
+26	N	FactorTail	63
+27	T	(	40	19	(
+27	N	Args	67
+28	N	Expr	56
+29	N	Factor	61
+30	T	num	40	20	2
+29	N	ExprT	59
+28	N	ArgList	70
+27	T	)	40	21	)
+25	N	ExprT	59
+23	T	;	40	22	;
+21	N	StmtList	19
+22	N	Stmt	26
+23	N	IdStmt	46
+24	T	id	41	5	i
+24	N	IdTail	48
+25	N	Access	51
+25	T	meindalo	41	7	meindalo
+25	N	Expr	56
+26	N	Factor	60
+27	T	id	41	16	arr
+27	N	FactorTail	66
+26	N	ExprT	59
+24	T	;	41	19	;
+22	N	StmtList	19
+23	N	Stmt	26
+24	N	IdStmt	46
+25	T	id	42	5	i
+25	N	IdTail	48
+26	N	Access	51
+26	T	meindalo	42	7	meindalo
+26	N	Expr	56
+27	N	Factor	60
+28	T	id	42	16	p
+28	N	FactorTail	66
+27	N	ExprT	59
+25	T	;	42	17	;
+23	N	StmtList	19
+24	N	Stmt	26
+25	N	IdStmt	46
+26	T	id	43	5	p
+26	N	IdTail	48
+27	N	Access	50
+28	T	.	43	6	.
+28	T	id	43	7	z
+27	T	meindalo	43	9	meindalo
+27	N	Expr	56
+28	N	Factor	61
+29	T	num	43	18	1
+28	N	ExprT	59
+26	T	;	43	19	;
+24	N	StmtList	19
+25	N	Stmt	26
+26	N	IdStmt	46
+27	T	id	44	5	i
+27	N	IdTail	48
+28	N	Access	50
+29	T	.	44	6	.
+29	T	id	44	7	x
+28	T	meindalo	44	9	meindalo
+28	N	Expr	56
+29	N	Factor	61
+30	T	num	44	18	2
+29	N	ExprT	59
+27	T	;	44	19	;
+25	N	StmtList	19
+26	N	Stmt	26
+27	N	IdStmt	46
+28	T	id	45	5	small
+28	N	IdTail	48
+29	N	Access	49
+30	T	[	45	10	[
+30	N	Expr	56
+31	N	Factor	61
+32	T	num	45	11	1
+31	N	ExprT	59
+30	T	]	45	12	]
+29	T	meindalo	45	14	meindalo
+29	N	Expr	56
+30	N	Factor	61
+31	T	num	45	23	3
+30	N	ExprT	59
+28	T	;	45	24	;
+26	N	StmtList	19
+27	N	Stmt	26
+28	N	IdStmt	46
+29	T	id	46	5	arr
+29	N	IdTail	48
+30	N	Access	49
+31	T	[	46	8	[
+31	N	Expr	56
+32	N	Factor	60
+33	T	id	46	9	f
+33	N	FactorTail	66
+32	N	ExprT	59
+31	T	]	46	10	]
+30	T	meindalo	46	12	meindalo
+30	N	Expr	56
+31	N	Factor	61
+32	T	num	46	21	4
+31	N	ExprT	59
+29	T	;	46	22	;
+27	N	StmtList	19
+28	N	Stmt	26
+29	N	IdStmt	46
+30	T	id	47	5	main
+30	N	IdTail	48
+31	N	Access	51
+31	T	meindalo	47	10	meindalo
+31	N	Expr	56
+32	N	Factor	61
+33	T	num	47	19	5
+32	N	ExprT	59
+30	T	;	47	20	;
+28	N	StmtList	19
+29	N	Stmt	26
+30	N	IdStmt	46
+31	T	id	48	5	zz
+31	N	IdTail	47
+32	T	(	48	7	(
+32	N	Args	68
+32	T	)	48	8	)
+31	T	;	48	9	;
+29	N	StmtList	19
+30	N	Stmt	26
+31	N	IdStmt	46
+32	T	id	49	5	i
+32	N	IdTail	47
+33	T	(	49	6	(
+33	N	Args	68
+33	T	)	49	7	)
+32	T	;	49	8	;
+30	N	StmtList	19
+31	N	Stmt	24
+32	N	Break	42
+33	T	nikal	50	5	nikal
+33	T	;	50	10	;
+31	N	StmtList	19
+32	N	Stmt	26
+33	N	IdStmt	46
+34	T	id	51	5	small
+34	N	IdTail	48
+35	N	Access	51
+35	T	meindalo	51	11	meindalo
+35	N	Expr	56
+36	N	Factor	60
+37	T	id	51	20	i
+37	N	FactorTail	66
+36	N	ExprT	59
+34	T	;	51	21	;
+32	N	StmtList	19
+33	N	Stmt	26
+34	N	IdStmt	46
+35	T	id	52	5	small
+35	N	IdTail	48
+36	N	Access	51
+36	T	meindalo	52	11	meindalo
+36	N	Expr	56
+37	N	Factor	61
+38	T	num	52	20	70000
+37	N	ExprT	59
+35	T	;	52	25	;
+33	N	StmtList	19
+34	N	Stmt	26
+35	N	IdStmt	46
+36	T	id	53	5	i
+36	N	IdTail	48
+37	N	Access	51
+37	T	meindalo	53	7	meindalo
+37	N	Expr	56
+38	N	Factor	61
+39	T	num	53	16	2.5
+38	N	ExprT	59
+36	T	;	53	19	;
+34	N	StmtList	19
+35	N	Stmt	26
+36	N	IdStmt	46
+37	T	id	54	5	f
+37	N	IdTail	48
+38	N	Access	51
+38	T	meindalo	54	7	meindalo
+38	N	Expr	56
+39	N	Factor	60
+40	T	id	54	16	i
+40	N	FactorTail	66
+39	N	ExprT	57
+40	T	+	54	18	+
+40	N	Factor	61
+41	T	num	54	20	1.5
+40	N	ExprT	59
+37	T	;	54	23	;
+35	N	StmtList	19
+36	N	Stmt	27
+37	N	Block	18
+38	T	shuro	55	5	shuro
+38	N	StmtList	19
+39	N	Stmt	21
+40	N	Decl	28
+41	N	Type	33
+42	T	int32	56	9	int32
+41	T	id	56	15	i
+41	N	DeclTail	31
+42	T	;	56	16	;
+39	N	StmtList	19
+40	N	Stmt	26
+41	N	IdStmt	46
+42	T	id	57	9	i
+42	N	IdTail	48
+43	N	Access	51
+43	T	meindalo	57	11	meindalo
+43	N	Expr	56
+44	N	Factor	61
+45	T	num	57	20	1
+44	N	ExprT	59
+42	T	;	57	21	;
+40	N	StmtList	20
+38	T	khatam	58	5	khatam
+36	N	StmtList	19
+37	N	Stmt	22
+38	N	While	38
+39	T	jabtak	59	5	jabtak
+39	T	(	59	12	(
+39	N	Cond	52
+40	N	Expr	56
+41	N	Factor	60
+42	T	id	59	13	i
+42	N	FactorTail	66
+41	N	ExprT	59
+40	N	Rel	53
+41	T	<	59	15	<
+40	N	Expr	56
+41	N	Factor	61
+42	T	num	59	17	3
+41	N	ExprT	59
+39	T	)	59	18	)
+39	N	Block	18
+40	T	shuro	60	5	shuro
+40	N	StmtList	19
+41	N	Stmt	24
+42	N	Break	42
+43	T	nikal	61	9	nikal
+43	T	;	61	14	;
+41	N	StmtList	20
+40	T	khatam	62	5	khatam
+37	N	StmtList	19
+38	N	Stmt	25
+39	N	Return	43
+40	T	wapis	63	5	wapis
+40	N	RetVal	44
+41	N	Expr	56
+42	N	Factor	61
+43	T	num	63	11	0
+42	N	ExprT	59
+40	T	;	63	12	;
+38	N	StmtList	20
+13	T	khatam	64	1	khatam
+10	N	TopList	3
+# END nodes=492
