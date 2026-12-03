@@ -2,7 +2,7 @@ CC      = gcc
 CFLAGS  = -Wall -Wextra -std=c99 -D_POSIX_C_SOURCE=200809L -O2
 BIN     = bin
 
-all: $(BIN)/lexer $(BIN)/parser $(BIN)/semantic $(BIN)/icg
+all: $(BIN)/lexer $(BIN)/parser $(BIN)/semantic $(BIN)/icg $(BIN)/opt1
 
 $(BIN)/lexer: src/lexer/lexer.c src/common/citu.h | $(BIN)
 	$(CC) $(CFLAGS) -o $@ $<
@@ -14,6 +14,9 @@ $(BIN)/semantic: src/semantic/semantic.c src/common/citu.h | $(BIN)
 	$(CC) $(CFLAGS) -o $@ $<
 
 $(BIN)/icg: src/icg/icg.c src/common/citu.h | $(BIN)
+	$(CC) $(CFLAGS) -o $@ $<
+
+$(BIN)/opt1: src/opt1/opt1.c src/common/citu.h | $(BIN)
 	$(CC) $(CFLAGS) -o $@ $<
 
 $(BIN):
