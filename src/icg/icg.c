@@ -215,7 +215,23 @@ static void gen_factor(Node *f, Place out)
     if (k->sym == T_LP)  { gen_expr(f->kid[1], out); return; }
     Node *tail = f->kid[1];
     if (tail->nkids == 0) { var_name(k->symid, out); return; }
-    fprintf(stderr, "[icg] line %d: '%s%s' not supported yet\n", k->line, k->lex, tail->kid[0]->lex);
+    Sym first = tail->kid[0]->sym;
+    if (first == T_LB) {                                 /* a[i]  ->  INDEX a i t */
+        Place arr, idx;
+        var_name(k->symid, arr);
+        gen_expr(tail->kid[1], idx);
+        new_temp(out);
+        emit(OP_INDEX, arr, idx, out);
+        return;
+    }
+    if (first == T_DOT) {                                /* p.x   ->  FIELD p x t */
+        Place rec;
+        var_name(k->symid, rec);
+        new_temp(out);
+        emit(OP_FIELD, rec, tail->kid[1]->lex, out);
+        return;
+    }
+    fprintf(stderr, "[icg] line %d: calls inside expressions not supported yet\n", k->line);
     snprintf(out, sizeof(Place), "?");
 }
 
@@ -245,13 +261,17 @@ static void gen_idstmt(Node *s)
         return;
     }
     Node *access = tail->kid[0];
-    Place val, var;
+    Place val, var, idx;
+    var_name(idn->symid, var);
+    if (access->nkids && access->kid[0]->sym == T_LB)   /* index is evaluated before the value */
+        gen_expr(access->kid[1], idx);
     gen_expr(tail->kid[2], val);
-    if (access->nkids == 0) {                    /* x meindalo e */
-        var_name(idn->symid, var);
+    if (access->nkids == 0)                                   /* x meindalo e     */
         emit(OP_ASSIGN, val, NULL, var);
-    } else
-        fprintf(stderr, "[icg] line %d: '%s%s' targets not supported yet\n", idn->line, idn->lex, access->kid[0]->lex);
+    else if (access->kid[0]->sym == T_LB)                     /* a[i] meindalo e  */
+        emit(OP_STIDX, val, idx, var);
+    else                                                      /* p.x meindalo e   */
+        emit(OP_STFLD, val, access->kid[1]->lex, var);
 }
 
 static void gen_stmt(Node *stmt)
