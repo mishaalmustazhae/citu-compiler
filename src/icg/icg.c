@@ -274,6 +274,59 @@ static void gen_idstmt(Node *s)
         emit(OP_STFLD, val, access->kid[1]->lex, var);
 }
 
+/* exit labels of the enclosing jabtak loops; nikal jumps to the top one */
+static Place exit_label[64];
+static int   loop_depth;
+
+/* Cond -> Expr Rel Expr.  Emit a jump to 'target' when the condition is
+   FALSE, so the code for the true case simply follows (fall-through). */
+static void gen_cond_false(Node *cond, const char *target)
+{
+    Place a, b;
+    gen_expr(cond->kid[0], a);
+    gen_expr(cond->kid[2], b);
+    TacOp op;
+    switch (cond->kid[1]->kid[0]->sym) {
+    case T_LT: op = OP_IFGE; break;            /* not (a < b)  is  a >= b */
+    case T_GT: op = OP_IFLE; break;            /* not (a > b)  is  a <= b */
+    default:   op = OP_IFNE; break;            /* not (a = b)  is  a != b */
+    }
+    emit(op, a, b, target);
+}
+
+/* jabtak ( C ) Block
+ *     LABEL Ltop ; if not C goto Lend ; body ; GOTO Ltop ; LABEL Lend */
+static void gen_while(Node *w)
+{
+    Place top, end;
+    new_label(top); new_label(end);
+    emit(OP_LABEL, NULL, NULL, top);
+    gen_cond_false(w->kid[2], end);
+    snprintf(exit_label[loop_depth++], sizeof(Place), "%s", end);
+    gen_stmtlist(w->kid[4]->kid[1]);
+    loop_depth--;
+    emit(OP_GOTO, NULL, NULL, top);
+    emit(OP_LABEL, NULL, NULL, end);
+}
+
+/* agar ( C ) Block [ magar Block ]
+ *   no magar:  if not C goto Lend ; then ; LABEL Lend
+ *   magar:     if not C goto Lelse ; then ; GOTO Lend ; LABEL Lelse ; else ; LABEL Lend */
+static void gen_if(Node *n)
+{
+    Place lelse, lend;
+    Node *els = n->kid[5];
+    new_label(lelse);
+    gen_cond_false(n->kid[2], lelse);
+    gen_stmtlist(n->kid[4]->kid[1]);
+    if (els->nkids == 0) { emit(OP_LABEL, NULL, NULL, lelse); return; }
+    new_label(lend);
+    emit(OP_GOTO, NULL, NULL, lend);
+    emit(OP_LABEL, NULL, NULL, lelse);
+    gen_stmtlist(els->kid[1]->kid[1]);
+    emit(OP_LABEL, NULL, NULL, lend);
+}
+
 static void gen_stmt(Node *stmt)
 {
     Node *s = stmt->kid[0];
@@ -281,6 +334,9 @@ static void gen_stmt(Node *stmt)
     case N_DECL:   break;                        /* storage comes from .sym, no code */
     case N_IDSTMT: gen_idstmt(s); break;
     case N_BLOCK:  gen_stmtlist(s->kid[1]); break;
+    case N_WHILE:  gen_while(s); break;
+    case N_IF:     gen_if(s); break;
+    case N_BREAK:  emit(OP_GOTO, NULL, NULL, exit_label[loop_depth - 1]); break;  /* semantic guaranteed depth > 0 */
     default:
         fprintf(stderr, "[icg] line %d: '%s' statements not supported yet\n", s->kid[0]->line, s->kid[0]->lex);
     }
