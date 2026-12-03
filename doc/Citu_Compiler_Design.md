@@ -32,7 +32,7 @@ If a module finds an error, it writes what it can, prints the error, exits with 
 | 2a | Lexer | `bin/lexer` | `prog.citu` | `prog.tok` | parser | Phase 2, done |
 | 2b | Parser | `bin/parser` | `prog.tok` | `prog.tree`, `prog.ptree`, `prog.trace`, `ll1_table.txt` | semantic | Phase 2, done |
 | 3 | Semantic analysis | `bin/semantic` | `prog.tree` | `prog.sym`, `prog.atree` | icg | Phase 3, done |
-| 4 | Code generation 1 (intermediate) | `bin/icg` | `prog.atree`, `prog.sym` | `prog.tac` | opt1 | planned |
+| 4 | Code generation 1 (intermediate) | `bin/icg` | `prog.atree`, `prog.sym` | `prog.tac`, `prog.ptac` | opt1 (or codegen) | Phase 4, done |
 | 5 | Optimizer 1 (machine-independent) | `bin/opt1` | `prog.tac` | `prog.otac` | codegen | planned |
 | 6 | Code generation 2 (target) | `bin/codegen` | `prog.otac` (or `prog.tac`), `prog.sym` | `prog.asm` | opt2 | planned |
 | 7 | Optimizer 2 (peephole) | `bin/opt2` | `prog.asm` | `prog.oasm` | assemble | planned |
@@ -509,14 +509,38 @@ ArgList    : )=70 ,=69
 
 **Type rules.** All six types are numeric, so `+`, `-`, `<`, `>` and `=` work on any mix of them. The result of `a + b` or `a - b` has the wider of the two types, ranked char < int16 < uint16 < int32 < uint32 < float. A number literal takes the type of the other operand. A condition (`Cond`) gets type `bool`. Errors stop the pipeline. Warnings are reported, but the next module still runs.
 
-## 3.5 Code generation 1: intermediate code (designed, Module 4)
+## 3.5 Code generation 1: intermediate code (implemented, Module 4)
 
 | Structure | Definition | Purpose |
 |---|---|---|
-| Quadruple | `typedef struct { TacOp op; char arg1[32], arg2[32], result[32]; } Quad;` | One three-address instruction (opcodes in §4.5). |
-| Quad list | `Quad *code; int nquads;` (dynamic array) | The program's intermediate code, in order. |
-| Temp / label counters | `int ntemp, nlabel` | New temporaries `t1, t2, …` and labels `L1, L2, …` |
-| Break-label stack | `char exit_label[64][16]; int depth;` | The exit label of each enclosing `jabtak`. `nikal` becomes `GOTO` to the top entry. |
+| Tree node | the semantic module's `Node`, read back from `.atree` with its `type` and `symid` | `symid` connects each `id` token to its symbol. |
+| Symbol records | `SymRec { int id; char name[32], kind[8], type[48]; int scope; }` and `FuncRec { char name[32], ret[48]; int nparams; }` read from `.sym` | Names for operands, `GLOBAL` declarations, and the parameter count for `FUNC`. |
+| Quadruple | `typedef struct { TacOp op; char arg1[48], arg2[48], result[48]; } Quad;` | One three-address instruction (opcodes in §4.5). Unused fields are `-`. |
+| Quad list | `Quad *code; int nquads, capquads;` (a growing array that doubles when full) | The whole program's code, in order. |
+| Operand (`Place`) | `typedef char Place[48];` | A temporary `t1`, a label `L1`, a literal `5` / `2.5`, or a variable name. |
+| Temp / label counters | `int ntemp, nlabel` | `new_temp()` gives `t1, t2, …`; `new_label()` gives `L1, L2, …` (numbered across the whole program). |
+| Loop exit stack | `Place exit_label[64]; int loop_depth;` | The exit label of each enclosing `jabtak`. `nikal` becomes `GOTO` to the top entry. |
+
+**Translation scheme**
+
+| Citu | Three-address code |
+|---|---|
+| `a + b - c` | `t1 = a + b`, `t2 = t1 - c` (left to right, so left-associative) |
+| `x meindalo e` | code for e, then `ASSIGN e - x` |
+| `a[i]`, `p.x` (read) | `INDEX a i t`, `FIELD p x t` |
+| `a[i] meindalo e`, `p.x meindalo e` | `STIDX e i a`, `STFLD e x p` (the index is evaluated before the value) |
+| condition `a < b`, `a > b`, `a = b` | one **inverted** jump to the false target: `IFGE`, `IFLE`, `IFNE`. The true path falls through. |
+| `jabtak (c) {body}` | `LABEL Ltop`, inverted jump to `Lend`, body, `GOTO Ltop`, `LABEL Lend` |
+| `agar (c) {then}` | inverted jump to `Lend`, then, `LABEL Lend` |
+| `agar (c) {then} magar {else}` | inverted jump to `Lelse`, then, `GOTO Lend`, `LABEL Lelse`, else, `LABEL Lend` |
+| `nikal` | `GOTO` the exit label of the innermost loop |
+| `f(a, b)` | evaluate a and b, `PARAM a`, `PARAM b`, `CALL f 2 t` (result `-` when it is a statement) |
+| `wapis e` / `wapis` | `RET e` / `RET` |
+| function | `FUNC f n`, body, implicit `RET` if the body falls off the end, `ENDFUNC f` |
+| global variable | `GLOBAL name type` at the top of the file |
+| declaration inside a function | no code: its storage is in `.sym` |
+
+**Operand names.** A variable is written by its plain name. If two variables anywhere in the program share a name (shadowing, or the same local name in two functions), each is written `name@id`, using its `SYM` id from `.sym`, so the code generator can't confuse them. Example: an outer `a` and an inner-block `a` become `a@1` and `a@4`.
 
 ## 3.6 Optimizer 1 (designed, Module 5)
 
@@ -680,12 +704,12 @@ Diagnostics go to stderr as `line:col: error: message`, and `# END` reports the 
 # END nodes=185 errors=0 warnings=0
 ```
 
-## 4.5 Code generation 1 output: `prog.tac` (designed)
+## 4.5 Code generation 1 output: `prog.tac` (implemented)
 
-Three-address code stored as quadruples, one per line.
+Three-address code stored as quadruples, one per line. This is the real output for `ex1_sum.citu`:
 
 ```
-# CITU-TAC v1 input=out/ex1_sum.atree
+# CITU-TAC v1 input=examples/output/ex1_sum.atree
 # IDX→OP→ARG1→ARG2→RESULT
 0→FUNC→jama→1→-
 1→ASSIGN→1→-→i
@@ -701,9 +725,16 @@ Three-address code stored as quadruples, one per line.
 11→LABEL→-→-→L2
 12→RET→total→-→-
 13→ENDFUNC→jama→-→-
-...
-# END quads=24 temps=4 labels=2
+14→FUNC→main→0→-
+15→PARAM→10→-→-
+16→CALL→jama→1→t4
+17→ASSIGN→t4→-→result
+18→RET→0→-→-
+19→ENDFUNC→main→-→-
+# END quads=20 temps=4 labels=2
 ```
+
+Operands are temporaries (`t1`), labels (`L1`), literals (`10`, `2.5`), variables (`total`, or `name@id` when the name is shared, see §3.5), struct field names (in `FIELD`/`STFLD`), function names and argument counts. Unused fields are `-`.
 
 | OP | Meaning |
 |---|---|
@@ -716,6 +747,28 @@ Three-address code stored as quadruples, one per line.
 | `PARAM a`, `CALL f n r` | pass an argument / r = f(n arguments) |
 | `RET a`, `FUNC f nparams`, `ENDFUNC f` | return / function start and end |
 | `GLOBAL name type` | a global variable |
+
+### `prog.ptac` (for people, not read by any module)
+
+The same quadruples written as ordinary statements, with the quad index on the left. For `ex2_marks.citu`:
+
+```
+global marks : int16[5]
+
+func main (0 params):
+  10    call bharo, 0
+  11    t1 = marks[0]
+  12    max = t1
+  ...
+L1:
+  17    if i >= 5 goto L2
+  18    t2 = marks[i]
+  19    if t2 <= max goto L3
+  ...
+L2:
+  36    return max
+end main
+```
 
 ## 4.6 Optimizer 1 output: `prog.otac` (designed)
 
@@ -785,6 +838,7 @@ Each phase is submitted as its own commit:
 | Phase 1: Docs and design | `doc/` (this document), `examples/*.citu`, `README.md` |
 | Phase 2: Lexer + Parser | `src/common/citu.h`, `src/lexer/lexer.c`, `src/parser/parser.c`, `Makefile`, `examples/output/` |
 | Phase 3: Semantic analysis | `src/semantic/semantic.c`, `examples/errors/sem_errors.citu`, `.sym`/`.atree` outputs, this document updated |
+| Phase 4: Code generation 1 | `src/icg/icg.c` in 7 commits (skeleton and readers → quads and frames → expressions → arrays/structs → control flow → calls/returns → readable view, hand-off, outputs and docs) |
 
 ## 5.2 Repository layout
 
@@ -798,18 +852,19 @@ citu-compiler/
 ├── examples/
 │   ├── ex1_sum.citu  ex2_marks.citu  ex3_point.citu
 │   ├── errors/        programs that must be rejected
-│   └── output/        .tok .tree .ptree .trace .sym .atree files + ll1_table.txt
+│   └── output/        .tok .tree .ptree .trace .sym .atree .tac .ptac + ll1_table.txt
 └── src/
     ├── common/citu.h  symbols, Token, file helpers, run_next_module()
     ├── lexer/lexer.c  Module 2a
     ├── parser/parser.c  Module 2b
-    └── semantic/semantic.c  Module 3
+    ├── semantic/semantic.c  Module 3
+    └── icg/icg.c  Module 4
 ```
 
 ## 5.3 Build and run
 
 ```
-make                                  # builds bin/lexer, bin/parser, bin/semantic
-./bin/lexer examples/ex1_sum.citu out # lexer -> parser -> semantic, each starting the next
+make                                  # builds bin/lexer, bin/parser, bin/semantic, bin/icg
+./bin/lexer examples/ex1_sum.citu out # lexer -> parser -> semantic -> icg, each starting the next
 make examples                         # runs every example into examples/output/
 ```

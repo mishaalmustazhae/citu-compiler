@@ -1,0 +1,41 @@
+# readable view of the .tac file (not read by any module)
+global marks : int16[5]
+
+func bharo (0 params):
+   2    marks[0] = 45
+   3    marks[1] = 72
+   4    marks[2] = 38
+   5    marks[3] = 91
+   6    marks[4] = 60
+   7    return
+end bharo
+
+func main (0 params):
+  10    call bharo, 0
+  11    t1 = marks[0]
+  12    max = t1
+  13    pass = 0
+  14    fail = 0
+  15    i = 0
+L1:
+  17    if i >= 5 goto L2
+  18    t2 = marks[i]
+  19    if t2 <= max goto L3
+  20    t3 = marks[i]
+  21    max = t3
+L3:
+  23    t4 = marks[i]
+  24    if t4 <= 49 goto L4
+  25    t5 = pass + 1
+  26    pass = t5
+  27    goto L5
+L4:
+  29    t6 = fail + 1
+  30    fail = t6
+L5:
+  32    t7 = i + 1
+  33    i = t7
+  34    goto L1
+L2:
+  36    return max
+end main

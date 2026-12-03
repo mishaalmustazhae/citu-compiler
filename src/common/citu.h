@@ -118,4 +118,19 @@ static inline int run_next_module(const char *argv0, const char *next,
     return 1;
 }
 
+/* Like run_next_module(), but tries several candidates in order and starts
+ * the first one that is built. Used where a later module is optional. */
+static inline int run_first_available(const char *argv0, const char *const *names,
+                                      int n, const char *input_file)
+{
+    char dir[512], exe[600];
+    path_dir(argv0, dir, sizeof dir);
+    for (int i = 0; i < n; i++) {
+        snprintf(exe, sizeof exe, "%s/%s", dir, names[i]);
+        if (access(exe, X_OK) == 0) return run_next_module(argv0, names[i], input_file);
+    }
+    printf("[pipeline] next module '%s' not built yet; stopping after this phase.\n", names[0]);
+    return 0;
+}
+
 #endif

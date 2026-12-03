@@ -40,7 +40,7 @@ Each module is a separate program. It reads a file, writes a file, then starts t
 | 1 | Docs and design | done |
 | 2 | Lexer + Parser | done |
 | 3 | Semantic analysis | done |
-| 4 | Code generation 1 (intermediate) | planned |
+| 4 | Code generation 1 (intermediate) | done |
 | 5 | Code generation 2 | planned |
 | 6 | Optimizer 1 | planned |
 | 7 | Optimizer 2 | planned |
@@ -50,7 +50,7 @@ Each module is a separate program. It reads a file, writes a file, then starts t
 ## Build and run
 
 ```
-make                                   # bin/lexer, bin/parser, bin/semantic
-./bin/lexer examples/ex1_sum.citu out  # .citu -> lexer -> .tok -> parser -> .tree -> semantic -> .sym + .atree
+make                                   # bin/lexer, bin/parser, bin/semantic, bin/icg
+./bin/lexer examples/ex1_sum.citu out  # .citu -> lexer -> .tok -> parser -> .tree -> semantic -> .sym + .atree -> icg -> .tac
 make examples                          # all examples -> examples/output/
 ```

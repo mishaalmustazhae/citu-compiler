@@ -1,0 +1,42 @@
+# readable view of the .tac file (not read by any module)
+global origin : struct Point
+
+func farq (2 params):
+   2    if a <= b goto L1
+   3    t1 = a - b
+   4    return t1
+   5    goto L2
+L1:
+   7    t2 = b - a
+   8    return t2
+L2:
+  10    return
+end farq
+
+func main (0 params):
+  13    p.x = 3
+  14    p.y = 7
+  15    steps = 0
+L3:
+  17    if 1 != 1 goto L4
+  18    t3 = p.x
+  19    t4 = t3 + 1
+  20    p.x = t4
+  21    t5 = steps + 1
+  22    steps = t5
+  23    t6 = p.x
+  24    t7 = p.y
+  25    if t6 != t7 goto L5
+  26    goto L4
+L5:
+  28    goto L3
+L4:
+  30    speed = 2.5
+  31    t8 = p.x
+  32    t9 = origin.y
+  33    param t8
+  34    param t9
+  35    t10 = call farq, 2
+  36    t11 = t10 + steps
+  37    return t11
+end main

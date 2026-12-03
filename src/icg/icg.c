@@ -5,6 +5,8 @@
  * Reads:   prog.atree   annotated parse tree (written by the semantic module)
  *          prog.sym     symbol table (same folder, same stem)
  * Writes:  prog.tac     quadruples: IDX OP ARG1 ARG2 RESULT
+ *          prog.ptac    the same code written as readable statements
+ * Then:    triggers opt1 with prog.tac, or codegen if opt1 is not built yet.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -416,17 +418,60 @@ static int write_tac(const char *path, const char *input)
     return 1;
 }
 
+/* prog.ptac: the same code as ordinary-looking statements, for people */
+static void write_ptac(const char *path)
+{
+    FILE *o = fopen(path, "w");
+    if (!o) { perror(path); return; }
+    fprintf(o, "# readable view of the .tac file (not read by any module)\n");
+    for (int i = 0; i < nquads; i++) {
+        Quad *q = &code[i];
+        const char *a = q->arg1, *b = q->arg2, *r = q->result;
+        switch (q->op) {
+        case OP_GLOBAL:  fprintf(o, "global %s : %s\n", a, b); break;
+        case OP_FUNC:    fprintf(o, "\nfunc %s (%s params):\n", a, b); break;
+        case OP_ENDFUNC: fprintf(o, "end %s\n", a); break;
+        case OP_LABEL:   fprintf(o, "%s:\n", r); break;
+        case OP_ASSIGN:  fprintf(o, "%4d    %s = %s\n", i, r, a); break;
+        case OP_ADD:     fprintf(o, "%4d    %s = %s + %s\n", i, r, a, b); break;
+        case OP_SUB:     fprintf(o, "%4d    %s = %s - %s\n", i, r, a, b); break;
+        case OP_INDEX:   fprintf(o, "%4d    %s = %s[%s]\n", i, r, a, b); break;
+        case OP_STIDX:   fprintf(o, "%4d    %s[%s] = %s\n", i, r, b, a); break;
+        case OP_FIELD:   fprintf(o, "%4d    %s = %s.%s\n", i, r, a, b); break;
+        case OP_STFLD:   fprintf(o, "%4d    %s.%s = %s\n", i, r, b, a); break;
+        case OP_IFLT: case OP_IFGT: case OP_IFEQ: case OP_IFGE: case OP_IFLE: case OP_IFNE: {
+            static const char *rel[] = { "<", ">", "==", ">=", "<=", "!=" };
+            fprintf(o, "%4d    if %s %s %s goto %s\n", i, a, rel[q->op - OP_IFLT], b, r);
+            break;
+        }
+        case OP_GOTO:    fprintf(o, "%4d    goto %s\n", i, r); break;
+        case OP_PARAM:   fprintf(o, "%4d    param %s\n", i, a); break;
+        case OP_CALL:
+            if (strcmp(r, "-")) fprintf(o, "%4d    %s = call %s, %s\n", i, r, a, b);
+            else                fprintf(o, "%4d    call %s, %s\n", i, a, b);
+            break;
+        case OP_RET:
+            if (strcmp(a, "-")) fprintf(o, "%4d    return %s\n", i, a);
+            else                fprintf(o, "%4d    return\n", i);
+            break;
+        default: break;
+        }
+    }
+    fclose(o);
+}
+
 /* ======================= main ======================= */
 
 int main(int argc, char **argv)
 {
     if (argc < 2) { fprintf(stderr, "usage: %s <prog.atree>\n", argv[0]); return 2; }
     const char *atree_path = argv[1];
-    char dir[512], stem[256], p_sym[800], p_tac[800];
+    char dir[512], stem[256], p_sym[800], p_tac[800], p_ptac[800];
     path_dir(atree_path, dir, sizeof dir);
     path_stem(atree_path, stem, sizeof stem);
     snprintf(p_sym, sizeof p_sym, "%s/%s.sym", dir, stem);
     snprintf(p_tac, sizeof p_tac, "%s/%s.tac", dir, stem);
+    snprintf(p_ptac, sizeof p_ptac, "%s/%s.ptac", dir, stem);
 
     Node *root = read_atree(atree_path);
     if (!root || root->sym != N_PROGRAM) { fprintf(stderr, "[icg] cannot read an annotated tree from %s\n", atree_path); return 1; }
@@ -434,8 +479,13 @@ int main(int argc, char **argv)
 
     gen_program(root);
     if (!write_tac(p_tac, atree_path)) return 1;
+    write_ptac(p_ptac);
 
-    printf("[icg] %s + %s -> %s (%d quads, %d temps, %d labels)\n",
-           atree_path, p_sym, p_tac, nquads, ntemp, nlabel);
-    return 0;
+    printf("[icg] %s + %s -> %s, %s (%d quads, %d temps, %d labels)\n",
+           atree_path, p_sym, p_tac, p_ptac, nquads, ntemp, nlabel);
+    fflush(stdout);
+    /* the optimizer is built after the code generator in this course, and
+       .otac has the same format as .tac, so either may come next */
+    static const char *const next[] = { "opt1", "codegen" };
+    return run_first_available(argv[0], next, 2, p_tac);
 }

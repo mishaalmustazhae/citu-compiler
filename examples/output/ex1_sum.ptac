@@ -1,0 +1,23 @@
+# readable view of the .tac file (not read by any module)
+
+func jama (1 params):
+   1    i = 1
+   2    total = 0
+L1:
+   4    t1 = n + 1
+   5    if i >= t1 goto L2
+   6    t2 = total + i
+   7    total = t2
+   8    t3 = i + 1
+   9    i = t3
+  10    goto L1
+L2:
+  12    return total
+end jama
+
+func main (0 params):
+  15    param 10
+  16    t4 = call jama, 1
+  17    result = t4
+  18    return 0
+end main
