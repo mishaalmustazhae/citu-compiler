@@ -134,6 +134,129 @@ static int read_sym(const char *path)
     return 1;
 }
 
+/* ======================= 3. QUADRUPLES ======================= */
+
+typedef enum {
+    OP_ASSIGN, OP_ADD, OP_SUB,
+    OP_INDEX, OP_STIDX, OP_FIELD, OP_STFLD,
+    OP_IFLT, OP_IFGT, OP_IFEQ, OP_IFGE, OP_IFLE, OP_IFNE,
+    OP_GOTO, OP_LABEL,
+    OP_PARAM, OP_CALL, OP_RET,
+    OP_FUNC, OP_ENDFUNC, OP_GLOBAL,
+    NUM_OPS
+} TacOp;
+
+static const char *OP_NAME[NUM_OPS] = {
+    "ASSIGN", "ADD", "SUB",
+    "INDEX", "STIDX", "FIELD", "STFLD",
+    "IFLT", "IFGT", "IFEQ", "IFGE", "IFLE", "IFNE",
+    "GOTO", "LABEL",
+    "PARAM", "CALL", "RET",
+    "FUNC", "ENDFUNC", "GLOBAL"
+};
+
+typedef struct {
+    TacOp op;
+    char  arg1[48], arg2[48], result[48];
+} Quad;
+
+static Quad *code;
+static int   nquads, capquads;
+static int   ntemp, nlabel;
+
+static void emit(TacOp op, const char *a1, const char *a2, const char *r)
+{
+    if (nquads == capquads) {
+        capquads = capquads ? capquads * 2 : 256;
+        code = realloc(code, (size_t)capquads * sizeof(Quad));
+    }
+    Quad *q = &code[nquads++];
+    q->op = op;
+    snprintf(q->arg1,   sizeof q->arg1,   "%s", a1 ? a1 : "-");
+    snprintf(q->arg2,   sizeof q->arg2,   "%s", a2 ? a2 : "-");
+    snprintf(q->result, sizeof q->result, "%s", r  ? r  : "-");
+}
+
+/* operands are short strings: temps t1.., labels L1.., literals, variable names */
+typedef char Place[48];
+
+static void new_temp(Place p)  { snprintf(p, sizeof(Place), "t%d", ++ntemp); }
+static void new_label(Place p) { snprintf(p, sizeof(Place), "L%d", ++nlabel); }
+
+static SymRec *sym_by_id(int id)
+{
+    for (int i = 0; i < nsyms; i++) if (syms[i].id == id) return &syms[i];
+    return NULL;
+}
+
+/* A variable is written by its name. If another variable or parameter in the
+   program has the same name (shadowing, or the same local name in two
+   functions), it is written name@id so later modules can't mix them up. */
+static void var_name(int symid, Place out)
+{
+    SymRec *s = sym_by_id(symid);
+    if (!s) { snprintf(out, sizeof(Place), "?%d", symid); return; }
+    int same = 0;
+    for (int i = 0; i < nsyms; i++)
+        if (strcmp(syms[i].kind, "func") && strcmp(syms[i].name, s->name) == 0) same++;
+    if (same > 1 && strcmp(s->kind, "func")) snprintf(out, sizeof(Place), "%s@%d", s->name, s->id);
+    else snprintf(out, sizeof(Place), "%s", s->name);
+}
+
+/* ======================= 4. GENERATION ======================= */
+
+static void gen_block(Node *block)
+{
+    (void)block;          /* statements are added in the next steps */
+}
+
+static void gen_function(Node *idn, int nparams, Node *block)
+{
+    char np[16];
+    snprintf(np, sizeof np, "%d", nparams);
+    emit(OP_FUNC, idn->lex, np, NULL);
+    gen_block(block);
+    if (nquads == 0 || code[nquads - 1].op != OP_RET) emit(OP_RET, NULL, NULL, NULL);  /* fall off the end */
+    emit(OP_ENDFUNC, idn->lex, NULL, NULL);
+}
+
+static int nparams_of(const char *fname)
+{
+    for (int i = 0; i < nfuncs; i++) if (strcmp(funcs[i].name, fname) == 0) return funcs[i].nparams;
+    return 0;
+}
+
+static void gen_program(Node *program)
+{
+    /* global data first, straight from the symbol table */
+    for (int i = 0; i < nsyms; i++)
+        if (syms[i].scope == 0 && strcmp(syms[i].kind, "var") == 0) {
+            Place v; var_name(syms[i].id, v);
+            emit(OP_GLOBAL, v, syms[i].type, NULL);
+        }
+    /* then every function, in source order */
+    for (Node *tl = program->kid[0]; tl->nkids; tl = tl->kid[1]) {
+        Node *td = tl->kid[0];
+        Sym k = td->kid[0]->sym;
+        if (k == T_KHALI)
+            gen_function(td->kid[1], nparams_of(td->kid[1]->lex), td->kid[5]);
+        else if (k == N_TYPE && td->kid[2]->kid[0]->sym == T_LP)
+            gen_function(td->kid[1], nparams_of(td->kid[1]->lex), td->kid[2]->kid[3]);
+    }
+}
+
+static int write_tac(const char *path, const char *input)
+{
+    FILE *o = fopen(path, "w");
+    if (!o) { perror(path); return 0; }
+    fprintf(o, "# CITU-TAC v1 input=%s\n# IDX\tOP\tARG1\tARG2\tRESULT\n", input);
+    for (int i = 0; i < nquads; i++)
+        fprintf(o, "%d\t%s\t%s\t%s\t%s\n", i, OP_NAME[code[i].op], code[i].arg1, code[i].arg2, code[i].result);
+    fprintf(o, "# END quads=%d temps=%d labels=%d\n", nquads, ntemp, nlabel);
+    fclose(o);
+    return 1;
+}
+
 /* ======================= main ======================= */
 
 int main(int argc, char **argv)
@@ -150,13 +273,10 @@ int main(int argc, char **argv)
     if (!root || root->sym != N_PROGRAM) { fprintf(stderr, "[icg] cannot read an annotated tree from %s\n", atree_path); return 1; }
     if (!read_sym(p_sym)) return 1;
 
-    FILE *o = fopen(p_tac, "w");
-    if (!o) { perror(p_tac); return 1; }
-    fprintf(o, "# CITU-TAC v1 input=%s\n# IDX\tOP\tARG1\tARG2\tRESULT\n", atree_path);
-    fprintf(o, "# END quads=0 temps=0 labels=0\n");
-    fclose(o);
+    gen_program(root);
+    if (!write_tac(p_tac, atree_path)) return 1;
 
-    printf("[icg] %s + %s -> %s (%d nodes, %d symbols, %d functions)\n",
-           atree_path, p_sym, p_tac, nnodes, nsyms, nfuncs);
+    printf("[icg] %s + %s -> %s (%d quads, %d temps, %d labels)\n",
+           atree_path, p_sym, p_tac, nquads, ntemp, nlabel);
     return 0;
 }
