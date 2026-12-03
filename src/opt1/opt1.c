@@ -4,6 +4,7 @@
  * Usage:   opt1 <prog.tac>
  * Reads:   prog.tac     (written by the icg module)
  * Writes:  prog.otac    same CITU-TAC format, fewer / simpler quads
+ *          prog.potac   the optimized code as readable statements
  * Then:    triggers codegen with prog.otac.
  *
  * Every pass works one function at a time and passes repeat until nothing
@@ -197,10 +198,184 @@ static int pass_unused_labels(int fs, int fe)
     return changed;
 }
 
+/* ======================= 4. DATA-FLOW PASSES ======================= */
+
+static int folded, propagated, removed_temps, coalesced;
+
+static int is_lit(const char *s)
+{
+    if (*s == '-') s++;
+    if (!*s) return 0;
+    int dot = 0;
+    for (; *s; s++) {
+        if (*s == '.') { if (dot++) return 0; }
+        else if (*s < '0' || *s > '9') return 0;
+    }
+    return 1;
+}
+static int is_temp(const char *s)
+{
+    if (s[0] != 't' || !s[1]) return 0;
+    for (s++; *s; s++) if (*s < '0' || *s > '9') return 0;
+    return 1;
+}
+static int is_name(const char *s) { return strcmp(s, "-") && !is_lit(s); }
+
+/* ops whose RESULT field is a scalar destination */
+static int defines(const Quad *x)
+{
+    return is(x, "ASSIGN") || is(x, "ADD") || is(x, "SUB") || is(x, "INDEX") || is(x, "FIELD") ||
+           (is(x, "CALL") && strcmp(x->r, "-"));
+}
+
+static void fmt_num(char *out, size_t n, double v, int as_float)
+{
+    if (as_float) snprintf(out, n, "%g", v);
+    else snprintf(out, n, "%ld", (long)v);
+}
+
+/* ADD/SUB of two literals -> ASSIGN result; IFxx of two literals -> GOTO or nothing */
+static int pass_fold(int fs, int fe)
+{
+    int changed = 0;
+    for (int i = fs + 1; i < fe; i++) {
+        Quad *x = &q[i];
+        if (x->dead || !is_lit(x->a1) || !is_lit(x->a2)) continue;
+        double a = atof(x->a1), b = atof(x->a2);
+        int fl = strchr(x->a1, '.') || strchr(x->a2, '.');
+        if (is(x, "ADD") || is(x, "SUB")) {
+            char v[48];
+            fmt_num(v, sizeof v, is(x, "ADD") ? a + b : a - b, fl);
+            snprintf(x->op, sizeof x->op, "ASSIGN");
+            snprintf(x->a1, sizeof x->a1, "%s", v);
+            snprintf(x->a2, sizeof x->a2, "-");
+            folded++; changed = 1;
+        } else if (is_cond(x)) {
+            int t = is(x, "IFLT") ? a < b : is(x, "IFGT") ? a > b : is(x, "IFEQ") ? a == b :
+                    is(x, "IFGE") ? a >= b : is(x, "IFLE") ? a <= b : a != b;
+            if (t) { snprintf(x->op, sizeof x->op, "GOTO"); strcpy(x->a1, "-"); strcpy(x->a2, "-"); }
+            else x->dead = 1;
+            folded++; changed = 1;
+        }
+    }
+    return changed;
+}
+
+/* Constant and copy propagation inside one basic block.
+   After  ASSIGN v - x  (v a literal or a name), later reads of x in the same
+   block use v instead, until x or v is written again. Array/struct names in
+   INDEX/FIELD/STIDX/STFLD are never replaced, only scalar operands. A CALL
+   may change globals, so it forgets everything. */
+#define MAXCOPY 128
+static char cp_dst[MAXCOPY][48], cp_src[MAXCOPY][48];
+static int  ncp;
+
+static void cp_kill(const char *name)
+{
+    for (int k = 0; k < ncp; k++)
+        if (strcmp(cp_dst[k], name) == 0 || strcmp(cp_src[k], name) == 0) {
+            ncp--;
+            if (k != ncp) { memcpy(cp_dst[k], cp_dst[ncp], 48); memcpy(cp_src[k], cp_src[ncp], 48); }
+            k--;
+        }
+}
+static int cp_use(char *operand)
+{
+    if (!is_name(operand)) return 0;
+    for (int k = 0; k < ncp; k++)
+        if (strcmp(cp_dst[k], operand) == 0) { snprintf(operand, 48, "%s", cp_src[k]); return 1; }
+    return 0;
+}
+
+static int pass_propagate(int fs, int fe)
+{
+    int changed = 0;
+    ncp = 0;
+    for (int i = fs + 1; i < fe; i++) {
+        Quad *x = &q[i];
+        if (x->dead) continue;
+        if (is(x, "LABEL")) { ncp = 0; continue; }          /* new block */
+
+        /* rewrite the scalar operands this quad reads */
+        int c = 0;
+        if (is(x, "ASSIGN") || is(x, "PARAM") || is(x, "RET")) c += cp_use(x->a1);
+        else if (is(x, "ADD") || is(x, "SUB") || is_cond(x)) { c += cp_use(x->a1); c += cp_use(x->a2); }
+        else if (is(x, "INDEX")) c += cp_use(x->a2);                       /* the index */
+        else if (is(x, "STIDX")) { c += cp_use(x->a1); c += cp_use(x->a2); } /* value, index */
+        else if (is(x, "STFLD")) c += cp_use(x->a1);                       /* value */
+        if (c) { propagated += c; changed = 1; }
+
+        /* update what is known */
+        if (is(x, "CALL")) ncp = 0;
+        if (defines(x)) {
+            cp_kill(x->r);
+            if (is(x, "ASSIGN") && strcmp(x->a1, x->r) && ncp < MAXCOPY) {
+                snprintf(cp_dst[ncp], 48, "%s", x->r);
+                snprintf(cp_src[ncp], 48, "%s", x->a1);
+                ncp++;
+            }
+        }
+        if (is_jump(x) || is(x, "RET")) ncp = 0;           /* block ends */
+    }
+    return changed;
+}
+
+/* how many times operand 'name' is read in the function */
+static int reads(int fs, int fe, const char *name)
+{
+    int n = 0;
+    for (int i = fs + 1; i < fe; i++) {
+        Quad *x = &q[i];
+        if (x->dead) continue;
+        if (strcmp(x->a1, name) == 0 && !is(x, "CALL") && !is(x, "LABEL")) n++;
+        if (strcmp(x->a2, name) == 0 && !is(x, "FIELD") && !is(x, "STFLD") && !is(x, "CALL")) n++;
+        if ((is(x, "STIDX") || is(x, "STFLD")) && strcmp(x->r, name) == 0) n++;
+    }
+    return n;
+}
+
+/* t = a + b ; x = t   (t read nowhere else)   ->   x = a + b */
+static int pass_coalesce(int fs, int fe)
+{
+    int changed = 0;
+    for (int i = fs + 1; i < fe; i++) {
+        Quad *x = &q[i];
+        if (x->dead || !defines(x) || !is_temp(x->r)) continue;
+        int n = next_live(i, fe);
+        if (n < 0 || !is(&q[n], "ASSIGN") || strcmp(q[n].a1, x->r)) continue;
+        if (reads(fs, fe, x->r) != 1) continue;
+        char dst[48];
+        memcpy(dst, q[n].r, sizeof dst);
+        memcpy(x->r, dst, sizeof dst);
+        q[n].dead = 1;
+        coalesced++; changed = 1;
+    }
+    return changed;
+}
+
+/* a temporary that is written but never read is deleted;
+   for a CALL only the result is dropped, the call stays */
+static int pass_dead_temps(int fs, int fe)
+{
+    int changed = 0;
+    for (int i = fs + 1; i < fe; i++) {
+        Quad *x = &q[i];
+        if (x->dead || !defines(x) || !is_temp(x->r) || reads(fs, fe, x->r)) continue;
+        if (is(x, "CALL")) strcpy(x->r, "-");
+        else x->dead = 1;
+        removed_temps++; changed = 1;
+    }
+    return changed;
+}
+
 static void optimize_function(int fs, int fe)
 {
     for (int round = 0; round < 50; round++) {
         int c = 0;
+        c |= pass_fold(fs, fe);
+        c |= pass_propagate(fs, fe);
+        c |= pass_coalesce(fs, fe);
+        c |= pass_dead_temps(fs, fe);
         c |= pass_unreachable(fs, fe);
         c |= pass_thread_jumps(fs, fe);
         c |= pass_jump_to_next(fs, fe);
@@ -209,13 +384,13 @@ static void optimize_function(int fs, int fe)
     }
 }
 
-/* ======================= 4. OUTPUT ======================= */
+/* ======================= 5. OUTPUT ======================= */
 
 static void write_otac(const char *path, const char *input)
 {
     FILE *o = fopen(path, "w");
     if (!o) { perror(path); exit(1); }
-    fprintf(o, "# CITU-TAC v1 input=%s optimized=unreachable,jumpthread,jumpnext,labels\n", input);
+    fprintf(o, "# CITU-TAC v1 input=%s optimized=constfold,constprop,copyprop,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels\n", input);
     fprintf(o, "# IDX\tOP\tARG1\tARG2\tRESULT\n");
     int k = 0;
     for (int i = 0; i < nq; i++)
@@ -224,14 +399,52 @@ static void write_otac(const char *path, const char *input)
     fclose(o);
 }
 
+/* prog.potac: readable view, same layout as icg's .ptac */
+static void write_potac(const char *path)
+{
+    FILE *o = fopen(path, "w");
+    if (!o) { perror(path); return; }
+    fprintf(o, "# readable view of the .otac file (not read by any module)\n");
+    static const char *cnd[] = { "IFLT", "<", "IFGT", ">", "IFEQ", "==", "IFGE", ">=", "IFLE", "<=", "IFNE", "!=" };
+    int k = 0;
+    for (int i = 0; i < nq; i++) {
+        Quad *x = &q[i];
+        if (x->dead) continue;
+        const char *a = x->a1, *b = x->a2, *r = x->r;
+        if      (is(x, "GLOBAL"))  fprintf(o, "global %s : %s\n", a, b);
+        else if (is(x, "FUNC"))    fprintf(o, "\nfunc %s (%s params):\n", a, b);
+        else if (is(x, "ENDFUNC")) fprintf(o, "end %s\n", a);
+        else if (is(x, "LABEL"))   fprintf(o, "%s:\n", r);
+        else if (is(x, "ASSIGN"))  fprintf(o, "%4d    %s = %s\n", k, r, a);
+        else if (is(x, "ADD"))     fprintf(o, "%4d    %s = %s + %s\n", k, r, a, b);
+        else if (is(x, "SUB"))     fprintf(o, "%4d    %s = %s - %s\n", k, r, a, b);
+        else if (is(x, "INDEX"))   fprintf(o, "%4d    %s = %s[%s]\n", k, r, a, b);
+        else if (is(x, "STIDX"))   fprintf(o, "%4d    %s[%s] = %s\n", k, r, b, a);
+        else if (is(x, "FIELD"))   fprintf(o, "%4d    %s = %s.%s\n", k, r, a, b);
+        else if (is(x, "STFLD"))   fprintf(o, "%4d    %s.%s = %s\n", k, r, b, a);
+        else if (is(x, "GOTO"))    fprintf(o, "%4d    goto %s\n", k, r);
+        else if (is(x, "PARAM"))   fprintf(o, "%4d    param %s\n", k, a);
+        else if (is(x, "CALL"))  { if (strcmp(r, "-")) fprintf(o, "%4d    %s = call %s, %s\n", k, r, a, b);
+                                   else fprintf(o, "%4d    call %s, %s\n", k, a, b); }
+        else if (is(x, "RET"))   { if (strcmp(a, "-")) fprintf(o, "%4d    return %s\n", k, a);
+                                   else fprintf(o, "%4d    return\n", k); }
+        else if (is_cond(x))
+            for (int c = 0; c < 12; c += 2)
+                if (is(x, cnd[c])) fprintf(o, "%4d    if %s %s %s goto %s\n", k, a, cnd[c + 1], b, r);
+        k++;
+    }
+    fclose(o);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) { fprintf(stderr, "usage: %s <prog.tac>\n", argv[0]); return 2; }
     const char *tac = argv[1];
-    char dir[512], stem[256], p_otac[800], note[600];
+    char dir[512], stem[256], p_otac[800], p_potac[800], note[600];
     path_dir(tac, dir, sizeof dir);
     path_stem(tac, stem, sizeof stem);
     snprintf(p_otac, sizeof p_otac, "%s/%s.otac", dir, stem);
+    snprintf(p_potac, sizeof p_potac, "%s/%s.potac", dir, stem);
 
     if (!read_tac(tac, note, sizeof note)) return 1;
 
@@ -246,10 +459,13 @@ int main(int argc, char **argv)
     }
 
     write_otac(p_otac, note);
+    write_potac(p_potac);
     int out = 0;
     for (int i = 0; i < nq; i++) out += !q[i].dead;
-    printf("[opt1] %s -> %s (%d -> %d quads: %d unreachable, %d jumps, %d labels removed)\n",
-           tac, p_otac, nq_in, out, removed_unreachable, removed_jumps, removed_labels);
+    printf("[opt1] %s -> %s (%d -> %d quads: %d folded, %d operands propagated, %d coalesced, "
+           "%d dead temps, %d unreachable, %d jumps, %d labels removed)\n",
+           tac, p_otac, nq_in, out, folded, propagated, coalesced, removed_temps,
+           removed_unreachable, removed_jumps, removed_labels);
     fflush(stdout);
     return run_next_module(argv[0], "codegen", p_otac);
 }

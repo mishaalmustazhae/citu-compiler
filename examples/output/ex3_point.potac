@@ -1,0 +1,33 @@
+# readable view of the .otac file (not read by any module)
+global origin : struct Point
+
+func farq (2 params):
+   2    if a <= b goto L1
+   3    t1 = a - b
+   4    return t1
+L1:
+   6    t2 = b - a
+   7    return t2
+end farq
+
+func main (0 params):
+  10    p.x = 3
+  11    p.y = 7
+  12    steps = 0
+L3:
+  14    t3 = p.x
+  15    t4 = t3 + 1
+  16    p.x = t4
+  17    steps = steps + 1
+  18    t6 = p.x
+  19    t7 = p.y
+  20    if t6 != t7 goto L3
+  21    speed = 2.5
+  22    t8 = p.x
+  23    t9 = origin.y
+  24    param t8
+  25    param t9
+  26    t10 = call farq, 2
+  27    t11 = t10 + steps
+  28    return t11
+end main

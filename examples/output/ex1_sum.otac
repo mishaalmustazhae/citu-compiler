@@ -1,0 +1,20 @@
+# CITU-TAC v1 input=examples/output/ex1_sum.tac optimized=constfold,constprop,copyprop,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels
+# IDX	OP	ARG1	ARG2	RESULT
+0	FUNC	jama	1	-
+1	ASSIGN	1	-	i
+2	ASSIGN	0	-	total
+3	LABEL	-	-	L1
+4	ADD	n	1	t1
+5	IFGE	i	t1	L2
+6	ADD	total	i	total
+7	ADD	i	1	i
+8	GOTO	-	-	L1
+9	LABEL	-	-	L2
+10	RET	total	-	-
+11	ENDFUNC	jama	-	-
+12	FUNC	main	0	-
+13	PARAM	10	-	-
+14	CALL	jama	1	result
+15	RET	0	-	-
+16	ENDFUNC	main	-	-
+# END quads=17 removed=3

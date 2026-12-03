@@ -1,0 +1,36 @@
+# readable view of the .otac file (not read by any module)
+global marks : int16[5]
+
+func bharo (0 params):
+   2    marks[0] = 45
+   3    marks[1] = 72
+   4    marks[2] = 38
+   5    marks[3] = 91
+   6    marks[4] = 60
+   7    return
+end bharo
+
+func main (0 params):
+  10    call bharo, 0
+  11    max = marks[0]
+  12    pass = 0
+  13    fail = 0
+  14    i = 0
+L1:
+  16    if i >= 5 goto L2
+  17    t2 = marks[i]
+  18    if t2 <= max goto L3
+  19    max = marks[i]
+L3:
+  21    t4 = marks[i]
+  22    if t4 <= 49 goto L4
+  23    pass = pass + 1
+  24    goto L5
+L4:
+  26    fail = fail + 1
+L5:
+  28    i = i + 1
+  29    goto L1
+L2:
+  31    return max
+end main

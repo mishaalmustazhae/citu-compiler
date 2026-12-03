@@ -1,0 +1,36 @@
+# CITU-TAC v1 input=examples/output/ex2_marks.tac optimized=constfold,constprop,copyprop,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels
+# IDX	OP	ARG1	ARG2	RESULT
+0	GLOBAL	marks	int16[5]	-
+1	FUNC	bharo	0	-
+2	STIDX	45	0	marks
+3	STIDX	72	1	marks
+4	STIDX	38	2	marks
+5	STIDX	91	3	marks
+6	STIDX	60	4	marks
+7	RET	-	-	-
+8	ENDFUNC	bharo	-	-
+9	FUNC	main	0	-
+10	CALL	bharo	0	-
+11	INDEX	marks	0	max
+12	ASSIGN	0	-	pass
+13	ASSIGN	0	-	fail
+14	ASSIGN	0	-	i
+15	LABEL	-	-	L1
+16	IFGE	i	5	L2
+17	INDEX	marks	i	t2
+18	IFLE	t2	max	L3
+19	INDEX	marks	i	max
+20	LABEL	-	-	L3
+21	INDEX	marks	i	t4
+22	IFLE	t4	49	L4
+23	ADD	pass	1	pass
+24	GOTO	-	-	L5
+25	LABEL	-	-	L4
+26	ADD	fail	1	fail
+27	LABEL	-	-	L5
+28	ADD	i	1	i
+29	GOTO	-	-	L1
+30	LABEL	-	-	L2
+31	RET	max	-	-
+32	ENDFUNC	main	-	-
+# END quads=33 removed=5

@@ -33,7 +33,7 @@ If a module finds an error, it writes what it can, prints the error, exits with 
 | 2b | Parser | `bin/parser` | `prog.tok` | `prog.tree`, `prog.ptree`, `prog.trace`, `ll1_table.txt` | semantic | Phase 2, done |
 | 3 | Semantic analysis | `bin/semantic` | `prog.tree` | `prog.sym`, `prog.atree` | icg | Phase 3, done |
 | 4 | Code generation 1 (intermediate) | `bin/icg` | `prog.atree`, `prog.sym` | `prog.tac`, `prog.ptac` | opt1 (or codegen) | Phase 4, done |
-| 5 | Optimizer 1 (machine-independent) | `bin/opt1` | `prog.tac` | `prog.otac` | codegen | planned |
+| 5 | Optimizer 1 (machine-independent) | `bin/opt1` | `prog.tac` | `prog.otac`, `prog.potac` | codegen | Phase 5, done |
 | 6 | Code generation 2 (target) | `bin/codegen` | `prog.otac` (or `prog.tac`), `prog.sym` | `prog.asm` | opt2 | planned |
 | 7 | Optimizer 2 (peephole) | `bin/opt2` | `prog.asm` | `prog.oasm` | assemble | planned |
 | 8 | Create executable | `bin/assemble` | `prog.oasm` | `prog.o` | link | planned |
@@ -542,14 +542,30 @@ ArgList    : )=70 ,=69
 
 **Operand names.** A variable is written by its plain name. If two variables anywhere in the program share a name (shadowing, or the same local name in two functions), each is written `name@id`, using its `SYM` id from `.sym`, so the code generator can't confuse them. Example: an outer `a` and an inner-block `a` become `a@1` and `a@4`.
 
-## 3.6 Optimizer 1 (designed, Module 5)
+## 3.6 Optimizer 1 (implemented, Module 5)
 
-| Structure | Purpose |
-|---|---|
-| Basic block `{ int first, last; int succ[2]; int *pred; }` | Splits the quad list at labels and jumps. |
-| Control-flow graph (array of blocks) | Used for unreachable-code removal and liveness. |
-| Constant map `name → value` (per block) | Constant folding and constant propagation. |
-| Liveness bit vectors (`in`, `out` per block) | Dead-assignment elimination. |
+| Structure | Definition | Purpose |
+|---|---|---|
+| Quad | `typedef struct { char op[12]; char a1[48], a2[48], r[48]; int dead; } Quad;` | One quad read back from `.tac`. A removed quad is only marked `dead` and is squeezed out when `.otac` is written. |
+| Quad array | `Quad *q; int nq;` | The whole program. Each `FUNC … ENDFUNC` range is optimized on its own. |
+| Basic block | `typedef struct { int first, last; int succ[2], nsucc; int reach; } Block;` | A block starts at the first quad, at every `LABEL` and after every jump or `RET`. Up to two successors: the jump target and the fall-through. |
+| Control-flow graph | `Block blk[4096]` with a work stack | Reachability from the entry block (unreachable-code removal). |
+| Copy table | `char cp_dst[128][48], cp_src[128][48]` | "x currently holds v" facts for constant and copy propagation. Emptied at every block boundary and every `CALL` (a call may change globals). |
+
+**Passes.** These repeat, per function, until a whole round changes nothing:
+
+| Pass | What it does | Example |
+|---|---|---|
+| Constant folding | `ADD`/`SUB` of two literals becomes `ASSIGN`. A conditional jump between two literals becomes `GOTO` (always true) or is deleted (always false). | `IFNE 1 1 L4` (from `jabtak (1 = 1)`) is deleted |
+| Constant / copy propagation | Inside one basic block, after `x = v` a later read of `x` uses `v`, until `x` or `v` is written again. Array and struct names are never replaced, only scalar operands. | `i = 1; a[i+1] = 7` becomes `a[2] = 7` |
+| Temp coalescing | `t = a + b` followed by `x = t`, where `t` is read nowhere else, becomes `x = a + b` | `t2 = total + i; total = t2` becomes `total = total + i` |
+| Dead temporaries | A temporary that is written but never read is deleted. For a `CALL`, only its result is dropped. | the leftover `t1 … t5` in a folded expression |
+| Unreachable code | Blocks not reachable from the function entry are deleted | the `GOTO L2 / LABEL L2 / RET` after both branches of `agar/magar` return |
+| Jump threading | A jump to a label whose next quad is `GOTO L2` goes straight to `L2` | `nikal`'s jump out of the loop |
+| Jump to next | A jump to the label that immediately follows is deleted | |
+| Unused labels | Labels that no jump targets are deleted | |
+
+**Results on the examples:** ex1 20 → 17 quads, ex2 38 → 33, ex3 39 → 30.
 
 ## 3.7 Code generation 2, Optimizer 2, Linker (designed, Modules 6–9)
 
@@ -770,14 +786,52 @@ L2:
 end main
 ```
 
-## 4.6 Optimizer 1 output: `prog.otac` (designed)
+## 4.6 Optimizer 1 output: `prog.otac` and `prog.potac` (implemented)
 
-Exactly the `.tac` format, so the code generator reads either file. The header records which passes ran, and the footer records the counts before and after:
+`prog.otac` is exactly the `.tac` format, so the code generator reads either file. The header lists the passes that ran, and the footer gives the quad count and how many were removed. This is the real output for `ex1_sum.citu`:
 
 ```
-# CITU-TAC v1 input=out/ex1_sum.tac optimized=constfold,constprop,copyprop,dce,unreachable
-...
-# END quads=19 removed=5
+# CITU-TAC v1 input=examples/output/ex1_sum.tac optimized=constfold,constprop,copyprop,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels
+# IDX→OP→ARG1→ARG2→RESULT
+0→FUNC→jama→1→-
+1→ASSIGN→1→-→i
+2→ASSIGN→0→-→total
+3→LABEL→-→-→L1
+4→ADD→n→1→t1
+5→IFGE→i→t1→L2
+6→ADD→total→i→total
+7→ADD→i→1→i
+8→GOTO→-→-→L1
+9→LABEL→-→-→L2
+10→RET→total→-→-
+11→ENDFUNC→jama→-→-
+12→FUNC→main→0→-
+13→PARAM→10→-→-
+14→CALL→jama→1→result
+15→RET→0→-→-
+16→ENDFUNC→main→-→-
+# END quads=17 removed=3
+```
+
+`prog.potac` is the readable view of `.otac`, in the same layout as `.ptac`. Before and after, for the loop in `ex3_point.citu`:
+
+```
+before (.ptac)                       after (.potac)
+L3:                                  L3:
+  if 1 != 1 goto L4                    t3 = p.x
+  t3 = p.x                             t4 = t3 + 1
+  t4 = t3 + 1                          p.x = t4
+  p.x = t4                             steps = steps + 1
+  t5 = steps + 1                       t6 = p.x
+  steps = t5                           t7 = p.y
+  t6 = p.x                             if t6 != t7 goto L3
+  t7 = p.y                             speed = 2.5
+  if t6 != t7 goto L5
+  goto L4
+L5:
+  goto L3
+L4:
+  speed = 2.5
 ```
 
 ## 4.7 Code generation 2 output: `prog.asm` (designed)
@@ -839,6 +893,7 @@ Each phase is submitted as its own commit:
 | Phase 2: Lexer + Parser | `src/common/citu.h`, `src/lexer/lexer.c`, `src/parser/parser.c`, `Makefile`, `examples/output/` |
 | Phase 3: Semantic analysis | `src/semantic/semantic.c`, `examples/errors/sem_errors.citu`, `.sym`/`.atree` outputs, this document updated |
 | Phase 4: Code generation 1 | `src/icg/icg.c` in 7 commits (skeleton and readers → quads and frames → expressions → arrays/structs → control flow → calls/returns → readable view, hand-off, outputs and docs) |
+| Phase 5: Optimizer 1 | `src/opt1/opt1.c` in 2 commits (control-flow cleanup → folding, propagation, coalescing, dead temps, outputs and docs) |
 
 ## 5.2 Repository layout
 
@@ -852,19 +907,20 @@ citu-compiler/
 ├── examples/
 │   ├── ex1_sum.citu  ex2_marks.citu  ex3_point.citu
 │   ├── errors/        programs that must be rejected
-│   └── output/        .tok .tree .ptree .trace .sym .atree .tac .ptac + ll1_table.txt
+│   └── output/        .tok .tree .ptree .trace .sym .atree .tac .ptac .otac .potac + ll1_table.txt
 └── src/
     ├── common/citu.h  symbols, Token, file helpers, run_next_module()
     ├── lexer/lexer.c  Module 2a
     ├── parser/parser.c  Module 2b
     ├── semantic/semantic.c  Module 3
-    └── icg/icg.c  Module 4
+    ├── icg/icg.c  Module 4
+    └── opt1/opt1.c  Module 5
 ```
 
 ## 5.3 Build and run
 
 ```
-make                                  # builds bin/lexer, bin/parser, bin/semantic, bin/icg
-./bin/lexer examples/ex1_sum.citu out # lexer -> parser -> semantic -> icg, each starting the next
+make                                  # builds bin/lexer, bin/parser, bin/semantic, bin/icg, bin/opt1
+./bin/lexer examples/ex1_sum.citu out # lexer -> parser -> semantic -> icg -> opt1, each starting the next
 make examples                         # runs every example into examples/output/
 ```
