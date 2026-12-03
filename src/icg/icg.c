@@ -207,6 +207,23 @@ static void var_name(int symid, Place out)
 
 static void gen_expr(Node *expr, Place out);
 
+/* f(a, b) : every argument is evaluated first, then PARAM a ; PARAM b ;
+   CALL f 2 t.  out == NULL means the result is not used (call statement). */
+static void gen_call(Node *idn, Node *args, char *out)
+{
+    Place vals[64];
+    int n = 0;
+    if (args->nkids) {
+        gen_expr(args->kid[0], vals[n++]);
+        for (Node *al = args->kid[1]; al->nkids && n < 64; al = al->kid[2]) gen_expr(al->kid[1], vals[n++]);
+    }
+    for (int i = 0; i < n; i++) emit(OP_PARAM, vals[i], NULL, NULL);
+    char cnt[16];
+    snprintf(cnt, sizeof cnt, "%d", n);
+    if (out) new_temp(out);
+    emit(OP_CALL, idn->lex, cnt, out);
+}
+
 /* Factor -> id FactorTail | num | ( Expr ) */
 static void gen_factor(Node *f, Place out)
 {
@@ -231,8 +248,7 @@ static void gen_factor(Node *f, Place out)
         emit(OP_FIELD, rec, tail->kid[1]->lex, out);
         return;
     }
-    fprintf(stderr, "[icg] line %d: calls inside expressions not supported yet\n", k->line);
-    snprintf(out, sizeof(Place), "?");
+    gen_call(k, tail->kid[1], out);                      /* f(args) -> CALL f n t */
 }
 
 /* Expr -> Factor ExprT : a + b - c becomes t1 = a + b ; t2 = t1 - c */
@@ -256,10 +272,7 @@ static void gen_stmtlist(Node *sl);
 static void gen_idstmt(Node *s)
 {
     Node *idn = s->kid[0], *tail = s->kid[1];
-    if (tail->kid[0]->sym == T_LP) {
-        fprintf(stderr, "[icg] line %d: call statements not supported yet\n", idn->line);
-        return;
-    }
+    if (tail->kid[0]->sym == T_LP) { gen_call(idn, tail->kid[1], NULL); return; }   /* f(args); */
     Node *access = tail->kid[0];
     Place val, var, idx;
     var_name(idn->symid, var);
@@ -337,6 +350,10 @@ static void gen_stmt(Node *stmt)
     case N_WHILE:  gen_while(s); break;
     case N_IF:     gen_if(s); break;
     case N_BREAK:  emit(OP_GOTO, NULL, NULL, exit_label[loop_depth - 1]); break;  /* semantic guaranteed depth > 0 */
+    case N_RETURN:                                /* wapis e ;  ->  RET e    wapis ;  ->  RET */
+        if (s->kid[1]->nkids) { Place v; gen_expr(s->kid[1]->kid[0], v); emit(OP_RET, v, NULL, NULL); }
+        else emit(OP_RET, NULL, NULL, NULL);
+        break;
     default:
         fprintf(stderr, "[icg] line %d: '%s' statements not supported yet\n", s->kid[0]->line, s->kid[0]->lex);
     }
