@@ -205,9 +205,75 @@ static void var_name(int symid, Place out)
 
 /* ======================= 4. GENERATION ======================= */
 
+static void gen_expr(Node *expr, Place out);
+
+/* Factor -> id FactorTail | num | ( Expr ) */
+static void gen_factor(Node *f, Place out)
+{
+    Node *k = f->kid[0];
+    if (k->sym == T_NUM) { snprintf(out, sizeof(Place), "%.47s", k->lex); return; }
+    if (k->sym == T_LP)  { gen_expr(f->kid[1], out); return; }
+    Node *tail = f->kid[1];
+    if (tail->nkids == 0) { var_name(k->symid, out); return; }
+    fprintf(stderr, "[icg] line %d: '%s%s' not supported yet\n", k->line, k->lex, tail->kid[0]->lex);
+    snprintf(out, sizeof(Place), "?");
+}
+
+/* Expr -> Factor ExprT : a + b - c becomes t1 = a + b ; t2 = t1 - c */
+static void gen_expr(Node *expr, Place out)
+{
+    Place left;
+    gen_factor(expr->kid[0], left);
+    for (Node *et = expr->kid[1]; et->nkids; et = et->kid[2]) {
+        Place right, t;
+        gen_factor(et->kid[1], right);
+        new_temp(t);
+        emit(et->kid[0]->sym == T_PLUS ? OP_ADD : OP_SUB, left, right, t);
+        snprintf(left, sizeof left, "%s", t);
+    }
+    snprintf(out, sizeof(Place), "%s", left);
+}
+
+static void gen_stmtlist(Node *sl);
+
+/* IdStmt -> id IdTail ;   IdTail -> Access meindalo Expr */
+static void gen_idstmt(Node *s)
+{
+    Node *idn = s->kid[0], *tail = s->kid[1];
+    if (tail->kid[0]->sym == T_LP) {
+        fprintf(stderr, "[icg] line %d: call statements not supported yet\n", idn->line);
+        return;
+    }
+    Node *access = tail->kid[0];
+    Place val, var;
+    gen_expr(tail->kid[2], val);
+    if (access->nkids == 0) {                    /* x meindalo e */
+        var_name(idn->symid, var);
+        emit(OP_ASSIGN, val, NULL, var);
+    } else
+        fprintf(stderr, "[icg] line %d: '%s%s' targets not supported yet\n", idn->line, idn->lex, access->kid[0]->lex);
+}
+
+static void gen_stmt(Node *stmt)
+{
+    Node *s = stmt->kid[0];
+    switch (s->sym) {
+    case N_DECL:   break;                        /* storage comes from .sym, no code */
+    case N_IDSTMT: gen_idstmt(s); break;
+    case N_BLOCK:  gen_stmtlist(s->kid[1]); break;
+    default:
+        fprintf(stderr, "[icg] line %d: '%s' statements not supported yet\n", s->kid[0]->line, s->kid[0]->lex);
+    }
+}
+
+static void gen_stmtlist(Node *sl)
+{
+    for (; sl->nkids; sl = sl->kid[1]) gen_stmt(sl->kid[0]);
+}
+
 static void gen_block(Node *block)
 {
-    (void)block;          /* statements are added in the next steps */
+    gen_stmtlist(block->kid[1]);
 }
 
 static void gen_function(Node *idn, int nparams, Node *block)
