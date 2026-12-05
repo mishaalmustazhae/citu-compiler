@@ -19,15 +19,14 @@ L3:
   15    t4 = t3 + 1
   16    p.x = t4
   17    steps = steps + 1
-  18    t6 = p.x
-  19    t7 = p.y
-  20    if t6 != t7 goto L3
-  21    speed = 2.5
-  22    t8 = p.x
-  23    t9 = origin.y
-  24    param t8
-  25    param t9
-  26    t10 = call farq, 2
-  27    t11 = t10 + steps
-  28    return t11
+  18    t7 = p.y
+  19    if t4 != t7 goto L3
+  20    speed = 2.5
+  21    t8 = p.x
+  22    t9 = origin.y
+  23    param t8
+  24    param t9
+  25    t10 = call farq, 2
+  26    t11 = t10 + steps
+  27    return t11
 end main

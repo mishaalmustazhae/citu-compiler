@@ -1,4 +1,4 @@
-# CITU-TAC v1 input=examples/output/ex3_point.tac optimized=constfold,constprop,copyprop,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels
+# CITU-TAC v1 input=examples/output/ex3_point.tac optimized=constfold,algebra,constprop,copyprop,cse,storefwd,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels
 # IDX	OP	ARG1	ARG2	RESULT
 0	GLOBAL	origin	struct Point	-
 1	FUNC	farq	2	-
@@ -18,16 +18,15 @@
 15	ADD	t3	1	t4
 16	STFLD	t4	x	p
 17	ADD	steps	1	steps
-18	FIELD	p	x	t6
-19	FIELD	p	y	t7
-20	IFNE	t6	t7	L3
-21	ASSIGN	2.5	-	speed
-22	FIELD	p	x	t8
-23	FIELD	origin	y	t9
-24	PARAM	t8	-	-
-25	PARAM	t9	-	-
-26	CALL	farq	2	t10
-27	ADD	t10	steps	t11
-28	RET	t11	-	-
-29	ENDFUNC	main	-	-
-# END quads=30 removed=9
+18	FIELD	p	y	t7
+19	IFNE	t4	t7	L3
+20	ASSIGN	2.5	-	speed
+21	FIELD	p	x	t8
+22	FIELD	origin	y	t9
+23	PARAM	t8	-	-
+24	PARAM	t9	-	-
+25	CALL	farq	2	t10
+26	ADD	t10	steps	t11
+27	RET	t11	-	-
+28	ENDFUNC	main	-	-
+# END quads=29 removed=10

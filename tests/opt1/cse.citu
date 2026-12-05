@@ -1,0 +1,54 @@
+// opt1 test: local common subexpressions and store-to-load forwarding,
+// and every case where an old value must NOT be reused
+dhancha P
+shuro
+    int32 x;
+    int32 y;
+khatam;
+
+int32 arr[4];
+
+khali touch()
+shuro
+    arr[1] meindalo 0;
+khatam
+
+int32 g(int32 a, int32 b, int32 c)
+shuro
+    int32 u;
+    int32 v;
+    int32 w;
+    int32 k;
+    dhancha P p;
+
+    u meindalo a + b;
+    v meindalo b + a;          // reuse: v = u  (a + b = b + a)
+    w meindalo a - b;
+    a meindalo c;              // a changes ...
+    w meindalo w + (a - b);    // ... so a - b must be computed again
+
+    p.x meindalo u;
+    k meindalo p.x;            // forward: k = u
+    p.y meindalo 9;
+    k meindalo k + p.y;        // forward: p.y is 9
+
+    arr[1] meindalo v;
+    k meindalo k + arr[1];     // forward: arr[1] is v
+    arr[c] meindalo 3;         // may overwrite arr[1] ...
+    k meindalo k + arr[1];     // ... so arr[1] must be loaded again
+
+    w meindalo arr[2];
+    touch();                   // a call may change arr ...
+    w meindalo w + arr[2];     // ... so arr[2] must be loaded again
+
+    jabtak (k > u + 1)         // a label starts a new block:
+    shuro
+        k meindalo k - (u + 1);// u + 1 inside the loop is not reused from outside
+    khatam
+    wapis k + w;
+khatam
+
+int32 main()
+shuro
+    wapis g(1, 2, 3);
+khatam

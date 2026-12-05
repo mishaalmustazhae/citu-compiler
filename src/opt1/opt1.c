@@ -200,7 +200,7 @@ static int pass_unused_labels(int fs, int fe)
 
 /* ======================= 4. DATA-FLOW PASSES ======================= */
 
-static int folded, propagated, removed_temps, coalesced, simplified;
+static int folded, propagated, removed_temps, coalesced, simplified, cse_hits, forwarded;
 
 static int is_lit(const char *s)
 {
@@ -345,6 +345,90 @@ static int pass_propagate(int fs, int fe)
     return changed;
 }
 
+/* Local common-subexpression elimination + store-to-load forwarding.
+   Inside one basic block we remember "holder already contains op(a1, a2)".
+   A later quad computing the same thing becomes ASSIGN holder. After
+   STFLD v x p we also know "FIELD p x" is v (and the same for STIDX/INDEX).
+   A fact is forgotten when a1, a2 or holder is written, when the array or
+   struct it reads is stored into, at a CALL, and at every block boundary. */
+#define MAXAV 128
+typedef struct { char op[12], a1[48], a2[48], holder[48]; int fwd; } Avail;
+static Avail av[MAXAV];
+static int   nav;
+
+static void av_drop(int k) { av[k] = av[--nav]; }
+
+static void av_kill_name(const char *name)
+{
+    for (int k = 0; k < nav; k++)
+        if (!strcmp(av[k].a1, name) || !strcmp(av[k].a2, name) || !strcmp(av[k].holder, name)) av_drop(k--);
+}
+
+static void av_kill_object(const char *op, const char *obj)       /* all INDEX a * or FIELD p * */
+{
+    for (int k = 0; k < nav; k++)
+        if (!strcmp(av[k].op, op) && !strcmp(av[k].a1, obj)) av_drop(k--);
+}
+
+static void av_add(const char *op, const char *a1, const char *a2, const char *holder, int fwd)
+{
+    if (nav == MAXAV) return;
+    snprintf(av[nav].op, sizeof av[nav].op, "%s", op);
+    snprintf(av[nav].a1, 48, "%s", a1);
+    snprintf(av[nav].a2, 48, "%s", a2);
+    snprintf(av[nav].holder, 48, "%s", holder);
+    av[nav].fwd = fwd;
+    nav++;
+}
+
+static int av_find(const Quad *x)
+{
+    for (int k = 0; k < nav; k++) {
+        if (strcmp(av[k].op, x->op)) continue;
+        if (!strcmp(av[k].a1, x->a1) && !strcmp(av[k].a2, x->a2)) return k;
+        if (is(x, "ADD") && !strcmp(av[k].a1, x->a2) && !strcmp(av[k].a2, x->a1)) return k;   /* a+b = b+a */
+    }
+    return -1;
+}
+
+static int pass_cse(int fs, int fe)
+{
+    int changed = 0;
+    nav = 0;
+    for (int i = fs + 1; i < fe; i++) {
+        Quad *x = &q[i];
+        if (x->dead) continue;
+        if (is(x, "LABEL")) { nav = 0; continue; }
+        int expr = is(x, "ADD") || is(x, "SUB") || is(x, "INDEX") || is(x, "FIELD");
+
+        if (expr) {
+            int k = av_find(x);
+            if (k >= 0 && strcmp(av[k].holder, x->r)) {
+                if (av[k].fwd) forwarded++; else cse_hits++;
+                char h[48];
+                memcpy(h, av[k].holder, sizeof h);
+                snprintf(x->op, sizeof x->op, "ASSIGN");
+                memcpy(x->a1, h, sizeof h);
+                snprintf(x->a2, sizeof x->a2, "-");
+                changed = 1;
+                expr = 0;
+            }
+        }
+        if (is(x, "STIDX")) {                         /* a[i] = v */
+            av_kill_object("INDEX", x->r);
+            av_add("INDEX", x->r, x->a2, x->a1, 1);
+        } else if (is(x, "STFLD")) {                  /* p.x = v */
+            av_kill_object("FIELD", x->r);
+            av_add("FIELD", x->r, x->a2, x->a1, 1);
+        } else if (defines(x)) {
+            av_kill_name(x->r);
+            if (expr && strcmp(x->r, x->a1) && strcmp(x->r, x->a2)) av_add(x->op, x->a1, x->a2, x->r, 0);
+        }
+        if (is(x, "CALL") || is_jump(x) || is(x, "RET")) nav = 0;
+    }
+    return changed;
+}
+
 /* how many times operand 'name' is read in the function */
 static int reads(int fs, int fe, const char *name)
 {
@@ -400,6 +484,7 @@ static void optimize_function(int fs, int fe)
         c |= pass_fold(fs, fe);
         c |= pass_algebra(fs, fe);
         c |= pass_propagate(fs, fe);
+        c |= pass_cse(fs, fe);
         c |= pass_coalesce(fs, fe);
         c |= pass_dead_temps(fs, fe);
         c |= pass_unreachable(fs, fe);
@@ -416,7 +501,7 @@ static void write_otac(const char *path, const char *input)
 {
     FILE *o = fopen(path, "w");
     if (!o) { perror(path); exit(1); }
-    fprintf(o, "# CITU-TAC v1 input=%s optimized=constfold,algebra,constprop,copyprop,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels\n", input);
+    fprintf(o, "# CITU-TAC v1 input=%s optimized=constfold,algebra,constprop,copyprop,cse,storefwd,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels\n", input);
     fprintf(o, "# IDX\tOP\tARG1\tARG2\tRESULT\n");
     int k = 0;
     for (int i = 0; i < nq; i++)
@@ -488,9 +573,9 @@ int main(int argc, char **argv)
     write_potac(p_potac);
     int out = 0;
     for (int i = 0; i < nq; i++) out += !q[i].dead;
-    printf("[opt1] %s -> %s (%d -> %d quads: %d folded, %d simplified, %d operands propagated, %d coalesced, "
+    printf("[opt1] %s -> %s (%d -> %d quads: %d folded, %d simplified, %d operands propagated, %d cse, %d forwarded, %d coalesced, "
            "%d dead temps, %d unreachable, %d jumps, %d labels removed)\n",
-           tac, p_otac, nq_in, out, folded, simplified, propagated, coalesced, removed_temps,
+           tac, p_otac, nq_in, out, folded, simplified, propagated, cse_hits, forwarded, coalesced, removed_temps,
            removed_unreachable, removed_jumps, removed_labels);
     fflush(stdout);
     return run_next_module(argv[0], "codegen", p_otac);
