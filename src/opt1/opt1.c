@@ -200,7 +200,7 @@ static int pass_unused_labels(int fs, int fe)
 
 /* ======================= 4. DATA-FLOW PASSES ======================= */
 
-static int folded, propagated, removed_temps, coalesced;
+static int folded, propagated, removed_temps, coalesced, simplified;
 
 static int is_lit(const char *s)
 {
@@ -257,6 +257,31 @@ static int pass_fold(int fs, int fe)
             else x->dead = 1;
             folded++; changed = 1;
         }
+    }
+    return changed;
+}
+
+/* Algebraic identities on names (literal-only cases are folded above):
+     x + 0, 0 + x, x - 0  ->  ASSIGN x
+     x - x                ->  ASSIGN 0                                    */
+static int pass_algebra(int fs, int fe)
+{
+    int changed = 0;
+    for (int i = fs + 1; i < fe; i++) {
+        Quad *x = &q[i];
+        if (x->dead || !(is(x, "ADD") || is(x, "SUB"))) continue;
+        int z1 = is_lit(x->a1) && atof(x->a1) == 0.0;
+        int z2 = is_lit(x->a2) && atof(x->a2) == 0.0;
+        char keep[48];
+        if (z2)                          snprintf(keep, sizeof keep, "%s", x->a1);   /* x + 0, x - 0 */
+        else if (z1 && is(x, "ADD"))     snprintf(keep, sizeof keep, "%s", x->a2);   /* 0 + x        */
+        else if (is(x, "SUB") && is_name(x->a1) && strcmp(x->a1, x->a2) == 0)
+                                         snprintf(keep, sizeof keep, "0");          /* x - x        */
+        else continue;
+        snprintf(x->op, sizeof x->op, "ASSIGN");
+        memcpy(x->a1, keep, sizeof keep);
+        snprintf(x->a2, sizeof x->a2, "-");
+        simplified++; changed = 1;
     }
     return changed;
 }
@@ -373,6 +398,7 @@ static void optimize_function(int fs, int fe)
     for (int round = 0; round < 50; round++) {
         int c = 0;
         c |= pass_fold(fs, fe);
+        c |= pass_algebra(fs, fe);
         c |= pass_propagate(fs, fe);
         c |= pass_coalesce(fs, fe);
         c |= pass_dead_temps(fs, fe);
@@ -390,7 +416,7 @@ static void write_otac(const char *path, const char *input)
 {
     FILE *o = fopen(path, "w");
     if (!o) { perror(path); exit(1); }
-    fprintf(o, "# CITU-TAC v1 input=%s optimized=constfold,constprop,copyprop,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels\n", input);
+    fprintf(o, "# CITU-TAC v1 input=%s optimized=constfold,algebra,constprop,copyprop,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels\n", input);
     fprintf(o, "# IDX\tOP\tARG1\tARG2\tRESULT\n");
     int k = 0;
     for (int i = 0; i < nq; i++)
@@ -462,9 +488,9 @@ int main(int argc, char **argv)
     write_potac(p_potac);
     int out = 0;
     for (int i = 0; i < nq; i++) out += !q[i].dead;
-    printf("[opt1] %s -> %s (%d -> %d quads: %d folded, %d operands propagated, %d coalesced, "
+    printf("[opt1] %s -> %s (%d -> %d quads: %d folded, %d simplified, %d operands propagated, %d coalesced, "
            "%d dead temps, %d unreachable, %d jumps, %d labels removed)\n",
-           tac, p_otac, nq_in, out, folded, propagated, coalesced, removed_temps,
+           tac, p_otac, nq_in, out, folded, simplified, propagated, coalesced, removed_temps,
            removed_unreachable, removed_jumps, removed_labels);
     fflush(stdout);
     return run_next_module(argv[0], "codegen", p_otac);

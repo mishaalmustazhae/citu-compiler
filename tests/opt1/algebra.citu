@@ -1,0 +1,17 @@
+// opt1 test: algebraic identities on variables (values come from parameters,
+// so constant folding can't decide them first)
+int32 f(int32 a, int32 b)
+shuro
+    int32 r;
+    r meindalo a + 0;        // -> r = a
+    r meindalo r + (0 + b);  // 0 + b -> b, then r = r + b
+    r meindalo r - 0;        // -> r = r (copy of itself)
+    r meindalo r - r;        // -> r = 0
+    r meindalo a - b;        // must stay a - b
+    wapis r + a - a;         // t = r + a ; t - t? no: (r + a) - a must stay
+khatam
+
+int32 main()
+shuro
+    wapis f(3, 4);
+khatam
