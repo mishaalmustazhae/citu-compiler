@@ -15,6 +15,6 @@ end jama
 
 func main (0 params):
   13    param 10
-  14    result = call jama, 1
+  14    call jama, 1
   15    return 0
 end main

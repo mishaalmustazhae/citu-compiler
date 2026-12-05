@@ -1,4 +1,4 @@
-# CITU-TAC v1 input=examples/output/ex2_marks.tac optimized=constfold,algebra,constprop,copyprop,cse,storefwd,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels
+# CITU-TAC v1 input=examples/output/ex2_marks.tac optimized=constfold,algebra,constprop,copyprop,cse,storefwd,coalesce,deadtemps,deadstore,unreachable,jumpthread,jumpnext,labels
 # IDX	OP	ARG1	ARG2	RESULT
 0	GLOBAL	marks	int16[5]	-
 1	FUNC	bharo	0	-

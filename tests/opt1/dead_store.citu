@@ -1,0 +1,31 @@
+// opt1 test: dead-store elimination for local variables
+int32 g;
+
+int32 seven()
+shuro
+    wapis 7;
+khatam
+
+int32 f(int32 a)
+shuro
+    int32 unused;
+    int32 copy;
+    int32 count;
+    unused meindalo a + 1;      // never read: deleted
+    unused meindalo seven();    // never read: the call stays, the result is dropped
+    g meindalo a + 2;           // global: must be kept
+    copy meindalo a;            // every read of copy is replaced by a,
+    count meindalo copy;        //   so copy ends up dead and is deleted
+    jabtak (count < 10)         // count is read across the loop label:
+    shuro                       //   all of its stores must be kept
+        count meindalo count + 1;
+    khatam
+    wapis count;
+khatam
+
+int32 main()
+shuro
+    int32 x;
+    x meindalo f(1);            // never read: call stays, result dropped
+    wapis g;
+khatam

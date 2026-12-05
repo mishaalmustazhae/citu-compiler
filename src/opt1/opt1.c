@@ -200,7 +200,7 @@ static int pass_unused_labels(int fs, int fe)
 
 /* ======================= 4. DATA-FLOW PASSES ======================= */
 
-static int folded, propagated, removed_temps, coalesced, simplified, cse_hits, forwarded;
+static int folded, propagated, removed_temps, coalesced, simplified, cse_hits, forwarded, dead_stores;
 
 static int is_lit(const char *s)
 {
@@ -477,6 +477,45 @@ static int pass_dead_temps(int fs, int fe)
     return changed;
 }
 
+/* names declared by GLOBAL quads: stores to them are always kept, because
+   another function (or the next call of this one) may read them */
+static int is_global(const char *name)
+{
+    for (int i = 0; i < nq; i++)
+        if (is(&q[i], "GLOBAL") && strcmp(q[i].a1, name) == 0) return 1;
+    return 0;
+}
+
+/* arrays and structs are only ever changed through STIDX/STFLD, which this
+   pass never deletes; skip any name used that way */
+static int is_aggregate(int fs, int fe, const char *name)
+{
+    for (int i = fs + 1; i < fe; i++) {
+        Quad *x = &q[i];
+        if (x->dead) continue;
+        if ((is(x, "INDEX") || is(x, "FIELD")) && strcmp(x->a1, name) == 0) return 1;
+        if ((is(x, "STIDX") || is(x, "STFLD")) && strcmp(x->r, name) == 0) return 1;
+    }
+    return 0;
+}
+
+/* Dead stores: a local scalar variable that is never read anywhere in the
+   function has every assignment to it deleted. A CALL that assigns it keeps
+   the call (it may have side effects) and only drops the result. */
+static int pass_dead_stores(int fs, int fe)
+{
+    int changed = 0;
+    for (int i = fs + 1; i < fe; i++) {
+        Quad *x = &q[i];
+        if (x->dead || !defines(x) || is_temp(x->r)) continue;
+        if (reads(fs, fe, x->r) || is_global(x->r) || is_aggregate(fs, fe, x->r)) continue;
+        if (is(x, "CALL")) strcpy(x->r, "-");
+        else x->dead = 1;
+        dead_stores++; changed = 1;
+    }
+    return changed;
+}
+
 static void optimize_function(int fs, int fe)
 {
     for (int round = 0; round < 50; round++) {
@@ -487,6 +526,7 @@ static void optimize_function(int fs, int fe)
         c |= pass_cse(fs, fe);
         c |= pass_coalesce(fs, fe);
         c |= pass_dead_temps(fs, fe);
+        c |= pass_dead_stores(fs, fe);
         c |= pass_unreachable(fs, fe);
         c |= pass_thread_jumps(fs, fe);
         c |= pass_jump_to_next(fs, fe);
@@ -501,7 +541,7 @@ static void write_otac(const char *path, const char *input)
 {
     FILE *o = fopen(path, "w");
     if (!o) { perror(path); exit(1); }
-    fprintf(o, "# CITU-TAC v1 input=%s optimized=constfold,algebra,constprop,copyprop,cse,storefwd,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels\n", input);
+    fprintf(o, "# CITU-TAC v1 input=%s optimized=constfold,algebra,constprop,copyprop,cse,storefwd,coalesce,deadtemps,deadstore,unreachable,jumpthread,jumpnext,labels\n", input);
     fprintf(o, "# IDX\tOP\tARG1\tARG2\tRESULT\n");
     int k = 0;
     for (int i = 0; i < nq; i++)
@@ -574,8 +614,8 @@ int main(int argc, char **argv)
     int out = 0;
     for (int i = 0; i < nq; i++) out += !q[i].dead;
     printf("[opt1] %s -> %s (%d -> %d quads: %d folded, %d simplified, %d operands propagated, %d cse, %d forwarded, %d coalesced, "
-           "%d dead temps, %d unreachable, %d jumps, %d labels removed)\n",
-           tac, p_otac, nq_in, out, folded, simplified, propagated, cse_hits, forwarded, coalesced, removed_temps,
+           "%d dead temps, %d dead stores, %d unreachable, %d jumps, %d labels removed)\n",
+           tac, p_otac, nq_in, out, folded, simplified, propagated, cse_hits, forwarded, coalesced, removed_temps, dead_stores,
            removed_unreachable, removed_jumps, removed_labels);
     fflush(stdout);
     return run_next_module(argv[0], "codegen", p_otac);

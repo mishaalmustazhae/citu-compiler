@@ -12,6 +12,6 @@
 11	ENDFUNC	jama	-	-
 12	FUNC	main	0	-
 13	PARAM	10	-	-
-14	CALL	jama	1	result
+14	CALL	jama	1	-
 15	RET	0	-	-
 16	ENDFUNC	main	-	-

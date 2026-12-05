@@ -1,7 +1,3 @@
 0	FUNC	main	0	-
-1	ASSIGN	5	-	a@1
-2	ASSIGN	6	-	b
-3	ASSIGN	8	-	c
-4	ASSIGN	8	-	a@4
-5	RET	0	-	-
-6	ENDFUNC	main	-	-
+1	RET	0	-	-
+2	ENDFUNC	main	-	-
