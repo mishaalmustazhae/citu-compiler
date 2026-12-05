@@ -1,0 +1,19 @@
+// opt1 test: propagation into array indexes, never into array or struct names
+dhancha Point
+shuro
+    int32 x;
+    int32 y;
+khatam;
+
+int32 main()
+shuro
+    int32 a[4];
+    int32 i;
+    dhancha Point p;
+    i meindalo 1;
+    a[i + 1] meindalo 7;
+    p.x meindalo a[2] - a[i];
+    p.y meindalo p.x + 1;
+    a[0] meindalo p.y;
+    wapis 0;
+khatam

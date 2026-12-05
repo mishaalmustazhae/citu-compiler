@@ -1,0 +1,31 @@
+// opt1 test: nested loops where each nikal must leave only its own loop
+int32 main()
+shuro
+    int32 i;
+    int32 j;
+    int32 n;
+    i meindalo 0;
+    n meindalo 0;
+    jabtak (i < 10)
+    shuro
+        agar (i = 5)
+        shuro
+            nikal;
+        khatam
+        j meindalo 0;
+        jabtak (j < i)
+        shuro
+            agar (j > 2)
+            shuro
+                nikal;
+            khatam
+            magar
+            shuro
+                n meindalo n + 1;
+            khatam
+            j meindalo j + 1;
+        khatam
+        i meindalo i + 1;
+    khatam
+    wapis n;
+khatam

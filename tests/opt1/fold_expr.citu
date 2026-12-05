@@ -1,0 +1,15 @@
+// opt1 test: constant folding and propagation through nested brackets and a shadowed name
+int32 main()
+shuro
+    int32 a;
+    int32 b;
+    int32 c;
+    a meindalo 5;
+    b meindalo a + 2 - 1;
+    c meindalo (a + b) - (b - 3);
+    shuro
+        int32 a;
+        a meindalo c;
+    khatam
+    wapis 0;
+khatam

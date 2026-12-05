@@ -27,7 +27,10 @@ examples: all
 	@for f in examples/*.citu; do ./$(BIN)/lexer $$f examples/output; echo; done
 	@for f in examples/errors/*.citu; do ./$(BIN)/lexer $$f examples/output/errors; echo; done; true
 
+test: all
+	./tests/run_tests.sh
+
 clean:
 	rm -rf $(BIN) out examples/output
 
-.PHONY: all examples clean
+.PHONY: all examples test clean
