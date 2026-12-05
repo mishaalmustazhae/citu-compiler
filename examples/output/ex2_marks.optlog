@@ -1,0 +1,7 @@
+# CITU-OPTLOG v1 input=examples/output/ex2_marks.tac
+# LOG	FUNC	ROUND	PASS	CHANGES
+LOG	main	1	coalesce	5
+# SUMMARY	FUNC	QUADS_BEFORE	QUADS_AFTER	ROUNDS
+SUMMARY	bharo	8	8	1
+SUMMARY	main	29	24	2
+# END quads_before=38 quads_after=33

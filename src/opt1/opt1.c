@@ -5,6 +5,7 @@
  * Reads:   prog.tac     (written by the icg module)
  * Writes:  prog.otac    same CITU-TAC format, fewer / simpler quads
  *          prog.potac   the optimized code as readable statements
+ *          prog.optlog  what each pass changed, per function and round
  * Then:    triggers codegen with prog.otac.
  *
  * Every pass works one function at a time and passes repeat until nothing
@@ -124,7 +125,7 @@ static void build_blocks(int fs, int fe)
 
 /* ======================= 3. CONTROL-FLOW PASSES ======================= */
 
-static int removed_unreachable, removed_jumps, removed_labels;
+static int removed_unreachable, removed_jumps, removed_labels, threaded;
 
 /* blocks that can't be reached from the entry block are deleted */
 static int pass_unreachable(int fs, int fe)
@@ -178,7 +179,7 @@ static int pass_thread_jumps(int fs, int fe)
             int n = next_live(target, fe);
             if (n < 0 || !is(&q[n], "GOTO") || strcmp(q[n].r, q[i].r) == 0) break;
             snprintf(q[i].r, sizeof q[i].r, "%s", q[n].r);
-            changed = 1;
+            threaded++; changed = 1;
         }
     }
     return changed;
@@ -516,23 +517,73 @@ static int pass_dead_stores(int fs, int fe)
     return changed;
 }
 
+/* ---- optimization log: what each pass changed, per function and round ---- */
+typedef struct { char func[48]; int round; const char *pass; int changes; } LogRow;
+typedef struct { char func[48]; int before, after, rounds; } LogSum;
+static LogRow logrow[4096]; static int nlog;
+static LogSum logsum[128];  static int nsum;
+
+static int live_quads(int fs, int fe)
+{
+    int n = 0;
+    for (int i = fs; i <= fe; i++) n += !q[i].dead;
+    return n;
+}
+
+typedef int (*PassFn)(int, int);
+typedef struct { const char *name; PassFn fn; int *counter, *counter2; } Pass;
+
 static void optimize_function(int fs, int fe)
 {
-    for (int round = 0; round < 50; round++) {
+    const Pass passes[] = {
+        { "constfold",   pass_fold,          &folded,              NULL },
+        { "algebra",     pass_algebra,       &simplified,          NULL },
+        { "propagate",   pass_propagate,     &propagated,          NULL },
+        { "cse",         pass_cse,           &cse_hits,            &forwarded },
+        { "coalesce",    pass_coalesce,      &coalesced,           NULL },
+        { "deadtemps",   pass_dead_temps,    &removed_temps,       NULL },
+        { "deadstore",   pass_dead_stores,   &dead_stores,         NULL },
+        { "unreachable", pass_unreachable,   &removed_unreachable, NULL },
+        { "jumpthread",  pass_thread_jumps,  &threaded,            NULL },
+        { "jumpnext",    pass_jump_to_next,  &removed_jumps,       NULL },
+        { "labels",      pass_unused_labels, &removed_labels,      NULL },
+    };
+    const int npass = (int)(sizeof passes / sizeof passes[0]);
+    LogSum *sum = nsum < 128 ? &logsum[nsum++] : NULL;
+    if (sum) { snprintf(sum->func, sizeof sum->func, "%s", q[fs].a1); sum->before = live_quads(fs, fe); }
+
+    int round;
+    for (round = 1; round <= 50; round++) {
         int c = 0;
-        c |= pass_fold(fs, fe);
-        c |= pass_algebra(fs, fe);
-        c |= pass_propagate(fs, fe);
-        c |= pass_cse(fs, fe);
-        c |= pass_coalesce(fs, fe);
-        c |= pass_dead_temps(fs, fe);
-        c |= pass_dead_stores(fs, fe);
-        c |= pass_unreachable(fs, fe);
-        c |= pass_thread_jumps(fs, fe);
-        c |= pass_jump_to_next(fs, fe);
-        c |= pass_unused_labels(fs, fe);
+        for (int k = 0; k < npass; k++) {
+            int before = *passes[k].counter + (passes[k].counter2 ? *passes[k].counter2 : 0);
+            c |= passes[k].fn(fs, fe);
+            int n = *passes[k].counter + (passes[k].counter2 ? *passes[k].counter2 : 0) - before;
+            if (n && nlog < 4096) {
+                LogRow *r = &logrow[nlog++];
+                snprintf(r->func, sizeof r->func, "%s", q[fs].a1);
+                r->round = round; r->pass = passes[k].name; r->changes = n;
+            }
+        }
         if (!c) break;
     }
+    if (sum) { sum->after = live_quads(fs, fe); sum->rounds = round; }
+}
+
+/* prog.optlog: one row per pass that changed something */
+static void write_optlog(const char *path, const char *input, int before, int after)
+{
+    FILE *o = fopen(path, "w");
+    if (!o) { perror(path); return; }
+    fprintf(o, "# CITU-OPTLOG v1 input=%s\n", input);
+    fprintf(o, "# LOG\tFUNC\tROUND\tPASS\tCHANGES\n");
+    for (int i = 0; i < nlog; i++)
+        fprintf(o, "LOG\t%s\t%d\t%s\t%d\n", logrow[i].func, logrow[i].round, logrow[i].pass, logrow[i].changes);
+    fprintf(o, "# SUMMARY\tFUNC\tQUADS_BEFORE\tQUADS_AFTER\tROUNDS\n");
+    for (int i = 0; i < nsum; i++)
+        fprintf(o, "SUMMARY\t%s\t%d\t%d\t%d\n", logsum[i].func, logsum[i].before, logsum[i].after, logsum[i].rounds);
+    fprintf(o, "# END quads_before=%d quads_after=%d\n", before, after);
+    fclose(o);
 }
 
 /* ======================= 5. OUTPUT ======================= */
@@ -591,11 +642,12 @@ int main(int argc, char **argv)
 {
     if (argc < 2) { fprintf(stderr, "usage: %s <prog.tac>\n", argv[0]); return 2; }
     const char *tac = argv[1];
-    char dir[512], stem[256], p_otac[800], p_potac[800], note[600];
+    char dir[512], stem[256], p_otac[800], p_potac[800], p_log[800], note[600];
     path_dir(tac, dir, sizeof dir);
     path_stem(tac, stem, sizeof stem);
     snprintf(p_otac, sizeof p_otac, "%s/%s.otac", dir, stem);
     snprintf(p_potac, sizeof p_potac, "%s/%s.potac", dir, stem);
+    snprintf(p_log, sizeof p_log, "%s/%s.optlog", dir, stem);
 
     if (!read_tac(tac, note, sizeof note)) return 1;
 
@@ -613,6 +665,7 @@ int main(int argc, char **argv)
     write_potac(p_potac);
     int out = 0;
     for (int i = 0; i < nq; i++) out += !q[i].dead;
+    write_optlog(p_log, note, nq_in, out);
     printf("[opt1] %s -> %s (%d -> %d quads: %d folded, %d simplified, %d operands propagated, %d cse, %d forwarded, %d coalesced, "
            "%d dead temps, %d dead stores, %d unreachable, %d jumps, %d labels removed)\n",
            tac, p_otac, nq_in, out, folded, simplified, propagated, cse_hits, forwarded, coalesced, removed_temps, dead_stores,

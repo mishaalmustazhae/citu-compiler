@@ -1,0 +1,18 @@
+# CITU-OPTLOG v1 input=examples/output/ex3_point.tac
+# LOG	FUNC	ROUND	PASS	CHANGES
+LOG	farq	1	unreachable	3
+LOG	main	1	constfold	1
+LOG	main	1	cse	1
+LOG	main	1	coalesce	1
+LOG	main	1	deadstore	1
+LOG	main	1	jumpthread	1
+LOG	main	1	labels	1
+LOG	main	2	propagate	1
+LOG	main	2	deadtemps	1
+LOG	main	2	unreachable	1
+LOG	main	2	jumpnext	1
+LOG	main	2	labels	1
+# SUMMARY	FUNC	QUADS_BEFORE	QUADS_AFTER	ROUNDS
+SUMMARY	farq	11	8	2
+SUMMARY	main	27	19	3
+# END quads_before=39 quads_after=28

@@ -33,7 +33,7 @@ If a module finds an error, it writes what it can, prints the error, exits with 
 | 2b | Parser | `bin/parser` | `prog.tok` | `prog.tree`, `prog.ptree`, `prog.trace`, `ll1_table.txt` | semantic | Phase 2, done |
 | 3 | Semantic analysis | `bin/semantic` | `prog.tree` | `prog.sym`, `prog.atree` | icg | Phase 3, done |
 | 4 | Code generation 1 (intermediate) | `bin/icg` | `prog.atree`, `prog.sym` | `prog.tac`, `prog.ptac` | opt1 (or codegen) | Phase 4, done |
-| 5 | Optimizer 1 (machine-independent) | `bin/opt1` | `prog.tac` | `prog.otac`, `prog.potac` | codegen | Phase 5, done |
+| 5 | Optimizer 1 (machine-independent) | `bin/opt1` | `prog.tac` | `prog.otac`, `prog.potac`, `prog.optlog` | codegen | Phase 5, done |
 | 6 | Code generation 2 (target) | `bin/codegen` | `prog.otac` (or `prog.tac`), `prog.sym` | `prog.asm` | opt2 | planned |
 | 7 | Optimizer 2 (peephole) | `bin/opt2` | `prog.asm` | `prog.oasm` | assemble | planned |
 | 8 | Create executable | `bin/assemble` | `prog.oasm` | `prog.o` | link | planned |
@@ -551,21 +551,30 @@ ArgList    : )=70 ,=69
 | Basic block | `typedef struct { int first, last; int succ[2], nsucc; int reach; } Block;` | A block starts at the first quad, at every `LABEL` and after every jump or `RET`. Up to two successors: the jump target and the fall-through. |
 | Control-flow graph | `Block blk[4096]` with a work stack | Reachability from the entry block (unreachable-code removal). |
 | Copy table | `char cp_dst[128][48], cp_src[128][48]` | "x currently holds v" facts for constant and copy propagation. Emptied at every block boundary and every `CALL` (a call may change globals). |
+| Available-expression table | `typedef struct { char op[12], a1[48], a2[48], holder[48]; int fwd; } Avail;` with `Avail av[128]` | "holder already contains op(a1, a2)" facts for local CSE. `fwd` marks facts created by a store (`STFLD`/`STIDX`) for store-to-load forwarding. |
+| Pass table | `typedef struct { const char *name; int (*fn)(int, int); int *counter, *counter2; } Pass;` | The passes in running order. The driver calls each one and reads its counter before and after, which feeds the optimization log. |
+| Log rows | `LogRow { func, round, pass, changes }` and `LogSum { func, before, after, rounds }` | Written to `.optlog`. |
 
-**Passes.** These repeat, per function, until a whole round changes nothing:
+**Passes.** They run in this order, per function, and the whole list repeats until a full round changes nothing:
 
 | Pass | What it does | Example |
 |---|---|---|
 | Constant folding | `ADD`/`SUB` of two literals becomes `ASSIGN`. A conditional jump between two literals becomes `GOTO` (always true) or is deleted (always false). | `IFNE 1 1 L4` (from `jabtak (1 = 1)`) is deleted |
+| Algebraic simplification | `x + 0`, `0 + x` and `x - 0` become `x`; `x - x` becomes `0` | `r = r - r` becomes `r = 0` |
 | Constant / copy propagation | Inside one basic block, after `x = v` a later read of `x` uses `v`, until `x` or `v` is written again. Array and struct names are never replaced, only scalar operands. | `i = 1; a[i+1] = 7` becomes `a[2] = 7` |
+| Local CSE | Inside one block, a repeated `ADD`, `SUB`, `INDEX` or `FIELD` reuses the earlier result (`a + b` also matches `b + a`). The fact is forgotten when an operand or the holder is written, when the array or struct is stored into, at a `CALL`, and at every block boundary. | `u = a + b; v = b + a` becomes `v = u` |
+| Store-to-load forwarding | After `p.x = v` a read of `p.x` in the same block is `v`. After `a[i] = v`, a read of `a[i]` with the same `i` is `v`. | ex3: the loop compares `t4` instead of reloading `p.x` |
 | Temp coalescing | `t = a + b` followed by `x = t`, where `t` is read nowhere else, becomes `x = a + b` | `t2 = total + i; total = t2` becomes `total = total + i` |
-| Dead temporaries | A temporary that is written but never read is deleted. For a `CALL`, only its result is dropped. | the leftover `t1 … t5` in a folded expression |
+| Dead temporaries | A temporary that is written but never read is deleted. For a `CALL`, only its result is dropped. | the leftover temps of a folded expression |
+| Dead stores | A local scalar variable that is never read in its function loses all its stores. Globals, arrays and structs are always kept, and a `CALL` keeps the call and drops only the result. | ex3 `speed = 2.5` is removed; ex1 `result = call jama, 1` becomes `call jama, 1` |
 | Unreachable code | Blocks not reachable from the function entry are deleted | the `GOTO L2 / LABEL L2 / RET` after both branches of `agar/magar` return |
 | Jump threading | A jump to a label whose next quad is `GOTO L2` goes straight to `L2` | `nikal`'s jump out of the loop |
 | Jump to next | A jump to the label that immediately follows is deleted | |
 | Unused labels | Labels that no jump targets are deleted | |
 
-**Results on the examples:** ex1 20 → 17 quads, ex2 38 → 33, ex3 39 → 30.
+**Results on the examples:** ex1 20 → 17 quads, ex2 38 → 33, ex3 39 → 28.
+
+**Tests.** `make test` runs `tests/run_tests.sh`. Each program in `tests/opt1/` and each example goes through the whole pipeline, and its `.otac` is compared quad by quad with `tests/opt1/expected/`. The suite covers folding, algebra, propagation into indexes, CSE and every case where it must not reuse a value, dead stores (including a global and a loop-carried variable that must survive), and nested `nikal`. Every expected file was checked by hand against its source program.
 
 ## 3.7 Code generation 2, Optimizer 2, Linker (designed, Modules 6–9)
 
@@ -786,12 +795,12 @@ L2:
 end main
 ```
 
-## 4.6 Optimizer 1 output: `prog.otac` and `prog.potac` (implemented)
+## 4.6 Optimizer 1 output: `prog.otac`, `prog.potac`, `prog.optlog` (implemented)
 
 `prog.otac` is exactly the `.tac` format, so the code generator reads either file. The header lists the passes that ran, and the footer gives the quad count and how many were removed. This is the real output for `ex1_sum.citu`:
 
 ```
-# CITU-TAC v1 input=examples/output/ex1_sum.tac optimized=constfold,constprop,copyprop,coalesce,deadtemps,unreachable,jumpthread,jumpnext,labels
+# CITU-TAC v1 input=examples/output/ex1_sum.tac optimized=constfold,algebra,constprop,copyprop,cse,storefwd,coalesce,deadtemps,deadstore,unreachable,jumpthread,jumpnext,labels
 # IDX→OP→ARG1→ARG2→RESULT
 0→FUNC→jama→1→-
 1→ASSIGN→1→-→i
@@ -807,32 +816,70 @@ end main
 11→ENDFUNC→jama→-→-
 12→FUNC→main→0→-
 13→PARAM→10→-→-
-14→CALL→jama→1→result
+14→CALL→jama→1→-
 15→RET→0→-→-
 16→ENDFUNC→main→-→-
 # END quads=17 removed=3
 ```
 
-`prog.potac` is the readable view of `.otac`, in the same layout as `.ptac`. Before and after, for the loop in `ex3_point.citu`:
+`prog.potac` is the readable view of `.otac`, in the same layout as `.ptac`. Before and after, for `main` in `ex3_point.citu`:
 
 ```
 before (.ptac)                       after (.potac)
+  p.x = 3                              p.x = 3
+  p.y = 7                              p.y = 7
+  steps = 0                            steps = 0
 L3:                                  L3:
   if 1 != 1 goto L4                    t3 = p.x
   t3 = p.x                             t4 = t3 + 1
   t4 = t3 + 1                          p.x = t4
   p.x = t4                             steps = steps + 1
-  t5 = steps + 1                       t6 = p.x
-  steps = t5                           t7 = p.y
-  t6 = p.x                             if t6 != t7 goto L3
-  t7 = p.y                             speed = 2.5
-  if t6 != t7 goto L5
-  goto L4
-L5:
-  goto L3
-L4:
+  t5 = steps + 1                       t7 = p.y
+  steps = t5                           if t4 != t7 goto L3
+  t6 = p.x                             t8 = p.x
+  t7 = p.y                             t9 = origin.y
+  if t6 != t7 goto L5                  param t8
+  goto L4                              param t9
+L5:                                    t10 = call farq, 2
+  goto L3                              t11 = t10 + steps
+L4:                                    return t11
   speed = 2.5
+  t8 = p.x
+  t9 = origin.y
+  param t8
+  param t9
+  t10 = call farq, 2
+  t11 = t10 + steps
+  return t11
 ```
+
+`prog.optlog` records which passes changed something, in which function and round, plus a summary per function. For `ex3_point.citu`:
+
+```
+# CITU-OPTLOG v1 input=examples/output/ex3_point.tac
+# LOG→FUNC→ROUND→PASS→CHANGES
+LOG→farq→1→unreachable→3
+LOG→main→1→constfold→1
+LOG→main→1→cse→1
+LOG→main→1→coalesce→1
+LOG→main→1→deadstore→1
+LOG→main→1→jumpthread→1
+LOG→main→1→labels→1
+LOG→main→2→propagate→1
+LOG→main→2→deadtemps→1
+LOG→main→2→unreachable→1
+LOG→main→2→jumpnext→1
+LOG→main→2→labels→1
+# SUMMARY→FUNC→QUADS_BEFORE→QUADS_AFTER→ROUNDS
+SUMMARY→farq→11→8→2
+SUMMARY→main→27→19→3
+# END quads_before=39 quads_after=28
+```
+
+| Record | Fields |
+|---|---|
+| `LOG` | function, round (from 1), pass name, number of changes that pass made in that round. Rows with 0 changes are not written. |
+| `SUMMARY` | function, quads before and after (including `FUNC`/`ENDFUNC`), rounds run. The last round is the one that changed nothing. |
 
 ## 4.7 Code generation 2 output: `prog.asm` (designed)
 
@@ -893,7 +940,7 @@ Each phase is submitted as its own commit:
 | Phase 2: Lexer + Parser | `src/common/citu.h`, `src/lexer/lexer.c`, `src/parser/parser.c`, `Makefile`, `examples/output/` |
 | Phase 3: Semantic analysis | `src/semantic/semantic.c`, `examples/errors/sem_errors.citu`, `.sym`/`.atree` outputs, this document updated |
 | Phase 4: Code generation 1 | `src/icg/icg.c` in 7 commits (skeleton and readers → quads and frames → expressions → arrays/structs → control flow → calls/returns → readable view, hand-off, outputs and docs) |
-| Phase 5: Optimizer 1 | `src/opt1/opt1.c` in 2 commits (control-flow cleanup → folding, propagation, coalescing, dead temps, outputs and docs) |
+| Phase 5: Optimizer 1 | `src/opt1/opt1.c` and `tests/` in 7 commits: control-flow cleanup → folding, propagation, coalescing, dead temps → regression tests → algebraic simplification → local CSE and store forwarding → dead stores → optimization log and docs |
 
 ## 5.2 Repository layout
 
@@ -907,7 +954,10 @@ citu-compiler/
 ├── examples/
 │   ├── ex1_sum.citu  ex2_marks.citu  ex3_point.citu
 │   ├── errors/        programs that must be rejected
-│   └── output/        .tok .tree .ptree .trace .sym .atree .tac .ptac .otac .potac + ll1_table.txt
+│   └── output/        .tok .tree .ptree .trace .sym .atree .tac .ptac .otac .potac .optlog + ll1_table.txt
+├── tests/
+│   ├── run_tests.sh   make test: compares each program's .otac with the expected one
+│   └── opt1/          test programs + expected/ outputs
 └── src/
     ├── common/citu.h  symbols, Token, file helpers, run_next_module()
     ├── lexer/lexer.c  Module 2a
@@ -923,4 +973,5 @@ citu-compiler/
 make                                  # builds bin/lexer, bin/parser, bin/semantic, bin/icg, bin/opt1
 ./bin/lexer examples/ex1_sum.citu out # lexer -> parser -> semantic -> icg -> opt1, each starting the next
 make examples                         # runs every example into examples/output/
+make test                             # optimizer regression tests
 ```

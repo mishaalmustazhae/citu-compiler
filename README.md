@@ -51,6 +51,7 @@ Each module is a separate program. It reads a file, writes a file, then starts t
 
 ```
 make                                   # bin/lexer, bin/parser, bin/semantic, bin/icg, bin/opt1
+make test                              # optimizer regression tests
 ./bin/lexer examples/ex1_sum.citu out  # .citu -> lexer -> .tok -> parser -> .tree -> semantic -> .sym + .atree -> icg -> .tac -> opt1 -> .otac
 make examples                          # all examples -> examples/output/
 ```

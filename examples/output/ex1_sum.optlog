@@ -1,0 +1,9 @@
+# CITU-OPTLOG v1 input=examples/output/ex1_sum.tac
+# LOG	FUNC	ROUND	PASS	CHANGES
+LOG	jama	1	coalesce	2
+LOG	main	1	coalesce	1
+LOG	main	1	deadstore	1
+# SUMMARY	FUNC	QUADS_BEFORE	QUADS_AFTER	ROUNDS
+SUMMARY	jama	14	12	2
+SUMMARY	main	6	5	2
+# END quads_before=20 quads_after=17
