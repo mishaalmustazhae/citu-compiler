@@ -1,0 +1,3 @@
+Syntax error (line 5, col 17): missing ';' after line 5
+Syntax error (line 7, col 9): expected 'shuro' but found 'x' (Citu requires shuro ... khatam around every block)
+Syntax error (line 8, col 21): expected a value (a name, a number or '(') but found ';'

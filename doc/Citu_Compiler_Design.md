@@ -208,7 +208,7 @@ khatam
 
 `examples/errors/` holds three programs that must be **rejected**:
 
-- `no_braces.citu` has an `agar` whose body is a single statement without `shuro … khatam`. The parser stops with `Syntax error (line 9, col 9): unexpected 'x' in Block; expected one of: shuro`. This is the "no if without braces" rule enforced by the grammar.
+- `no_braces.citu` has an `agar` whose body is a single statement without `shuro … khatam`. The parser reports `Syntax error (line 9, col 9): expected 'shuro' but found 'x' (Citu requires shuro ... khatam around every block)`. This is the "no if without braces" rule enforced by the grammar.
 - `bad_chars.citu` contains `9abc` and `@`. The lexer reports both, writes them as `ERROR` tokens, and does not start the parser.
 - `sem_errors.citu` is syntactically valid, so the lexer and parser accept it. It breaks every semantic rule once: the semantic module reports 19 errors and 8 warnings (§3.4.1), each on its own commented line, and does not start the next module.
 
@@ -472,6 +472,29 @@ ArgList    : )=70 ,=69
 | Parse tree node | `typedef struct Node { Sym sym; int prod; char lex[64]; int line, col; int nkids; struct Node *kid[8]; } Node;` | An n-ary tree. A non-terminal stores the production that expanded it and one child per right-hand-side symbol. A terminal stores its lexeme and position. A node with `nkids == 0` that isn't a terminal is an ε expansion. |
 
 **Parsing algorithm:** let `X` be the top of the stack and `a` the current token. If both are `$`, accept. If `X` is a terminal, it must equal `a`: copy the lexeme into its node, then pop and advance. If `X` is a non-terminal, look up `p = table[X][a]` (error if it's -1), create one child node per symbol in `G[p].rhs`, pop `X`, and push the right-hand side in reverse.
+
+**Error recovery.** The parser doesn't stop at the first syntax error. It reports it and carries on, so one run lists every error (at most 20). Any error still means REJECTED: no `.tree` is written and the semantic module isn't started.
+
+1. **Missing `;`:** the parser is inside an expression tail (`ExprT`, `FactorTail`, `IdTail`, `Access`, `RetVal`) or expects `;`, and the token can start a statement or is `khatam`. It reports `missing ';' after line N` at the end of the previous token, then repairs the error by acting as if the `;` were there: it pops the stack down to the `;` it was heading for and drops it, without reading any input.
+2. **Anything else, panic mode:** it skips tokens until a synchronising token: `;` (consumed), `khatam`, a statement keyword (`jabtak agar nikal wapis dhancha` or a type), or `$`. A whole `shuro … khatam` block met while skipping is skipped as one piece, so its `khatam` isn't mistaken for the end of the enclosing block. Then it pops the stack until the top can go on with the current token: an equal terminal, a non-terminal with a table entry for it (normally `StmtList`), or `$`.
+3. **No progress:** if the next error happens at the same input position, one token is dropped, so recovery can never loop.
+
+**Messages.** These are the special wordings for common mistakes:
+- `missing ';' after line N`
+- `expected 'shuro' but found 'x' (Citu requires shuro ... khatam around every block)`
+- `expected a value (a name, a number or '(') but found ';'`
+- `'magar' must come straight after the khatam of an 'agar' block`
+- `unexpected end of file (a 'khatam' may be missing)`
+- `expected 'T' but found 'x'` when exactly one token fits
+
+Otherwise the parser lists every token that would have fitted. For `tests/parser/many_errors.citu`:
+
+```
+Syntax error (line 5, col 17): missing ';' after line 5
+Syntax error (line 7, col 9): expected 'shuro' but found 'x' (Citu requires shuro ... khatam around every block)
+Syntax error (line 8, col 21): expected a value (a name, a number or '(') but found ';'
+[parser] REJECTED with 3 syntax error(s)
+```
 
 ## 3.4 Semantic analysis (implemented, Module 3)
 

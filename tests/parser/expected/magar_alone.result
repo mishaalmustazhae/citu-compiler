@@ -1,1 +1,1 @@
-Syntax error (line 4, col 5): unexpected 'magar' in StmtList; expected one of: jabtak agar nikal wapis dhancha shuro khatam int16 int32 uint16 uint32 float char id
+Syntax error (line 4, col 5): 'magar' must come straight after the khatam of an 'agar' block

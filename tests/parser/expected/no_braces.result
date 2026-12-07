@@ -1,1 +1,1 @@
-Syntax error (line 9, col 9): unexpected 'x' in Block; expected one of: shuro
+Syntax error (line 9, col 9): expected 'shuro' but found 'x' (Citu requires shuro ... khatam around every block)

@@ -9,6 +9,12 @@
  *          ll1_table.txt  grammar, FIRST/FOLLOW sets and the LL(1) table
  * Then:    triggers the semantic module with prog.tree.
  *
+ * On a syntax error the parser reports it and keeps going, so one run lists
+ * every error: a missing ';' is repaired by acting as if it were there;
+ * anything else recovers in panic mode (skip to ';', 'khatam', a statement
+ * keyword or end of file, then pop the stack to a symbol that can go on).
+ * Any error means REJECTED.
+ *
  * The grammar is stored as text below. At start-up the parser turns it into
  * productions, computes FIRST and FOLLOW, and fills the table. If any cell
  * would hold two productions it reports the conflict and refuses to run.
@@ -299,6 +305,109 @@ static void clip(char *dst, const char *src)
     strcpy(dst + COL_W - 3, "...");
 }
 
+/* ---- syntax errors: clearer messages + panic-mode recovery ---- */
+
+#define MAX_SYNTAX_ERRORS 20
+static int nsyntax;
+
+static int starts_stmt(Sym t)            /* can token t begin a statement? */
+{
+    return table[NT(N_STMT)][t] >= 0;
+}
+
+/* where a ';' that is missing would have gone: just after the previous token */
+static void prev_pos(int ip, int *line, int *col)
+{
+    if (ip == 0) { *line = 1; *col = 1; return; }
+    *line = toks[ip - 1].line;
+    *col  = toks[ip - 1].col + (int)strlen(toks[ip - 1].lex);
+}
+
+/* returns 1 when the error is a missing ';' (the caller then repairs it) */
+static int syntax_error(int ip, Sym X)
+{
+    Token *a = &toks[ip];
+    char msg[400];
+    int line = a->line, col = a->col;
+
+    /* which terminals would have been fine here? */
+    Sym ok[NUM_T]; int nok = 0;
+    if (IS_T(X)) ok[nok++] = X;
+    else for (int t = 0; t < NUM_T; t++) if (table[NT(X)][t] >= 0) ok[nok++] = (Sym)t;
+
+    int in_expr_tail = (X == N_EXPRT || X == N_FACTORTAIL || X == N_IDTAIL || X == N_RETVAL || X == N_ACCESS);
+    int missing_semi = (X == T_SEMI || in_expr_tail) && (starts_stmt(a->sym) || a->sym == T_KHATAM);
+
+    if (missing_semi) {
+        prev_pos(ip, &line, &col);
+        snprintf(msg, sizeof msg, "missing ';' after line %d", line);
+    } else if (nok == 1 && ok[0] == T_SHURO) {
+        snprintf(msg, sizeof msg, "expected 'shuro' but found '%s' (Citu requires shuro ... khatam around every block)", a->lex);
+    } else if (X == N_FACTOR || X == N_EXPR || X == N_COND) {
+        snprintf(msg, sizeof msg, "expected a value (a name, a number or '(') but found '%s'", a->lex);
+    } else if (a->sym == T_MAGAR) {
+        snprintf(msg, sizeof msg, "'magar' must come straight after the khatam of an 'agar' block");
+    } else if (nok == 1) {
+        snprintf(msg, sizeof msg, "expected '%s' but found '%s'", SYM_NAME[ok[0]], a->lex);
+    } else if (a->sym == T_END) {
+        snprintf(msg, sizeof msg, "unexpected end of file (a 'khatam' may be missing)");
+    } else {
+        int k = snprintf(msg, sizeof msg, "unexpected '%s' in %s; expected one of:", a->lex, SYM_NAME[X]);
+        for (int i = 0; i < nok && k < (int)sizeof msg - 16; i++)
+            k += snprintf(msg + k, sizeof msg - (size_t)k, " %s", SYM_NAME[ok[i]]);
+    }
+    fprintf(stderr, "Syntax error (line %d, col %d): %s\n", line, col, msg);
+    nsyntax++;
+    return missing_semi;
+}
+
+/* statement keywords where skipping can safely stop and parsing restart */
+static int is_sync_keyword(Sym t)
+{
+    switch (t) {
+    case T_JABTAK: case T_AGAR: case T_NIKAL: case T_WAPIS: case T_DHANCHA:
+    case T_INT16: case T_INT32: case T_UINT16: case T_UINT32: case T_FLOAT: case T_CHAR:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* Repair for a missing ';': act as if it were there. Pop the stack down to
+   the ';' the parser was heading for and drop it, without reading input. */
+static int insert_semicolon(Sym *sst, int *top)
+{
+    for (int i = *top - 1; i > 0; i--)
+        if (sst[i] == T_SEMI) { *top = i; return 1; }
+    return 0;
+}
+
+/* Panic mode: skip input up to a synchronising token: ';' (consumed),
+   'khatam', a statement keyword, or $. A whole shuro ... khatam block met
+   while skipping is skipped as one piece, so its khatam isn't mistaken for
+   the end of the enclosing block. Then pop the stack until its top can go
+   on with the current token: a terminal equal to it, a non-terminal with a
+   table entry for it (normally StmtList), or the bottom $. */
+static void recover(Sym *sst, int *top, int *ip)
+{
+    int depth = 0;
+    for (;;) {
+        Sym t = toks[*ip].sym;
+        if (t == T_END) break;
+        if (depth == 0 && (t == T_SEMI || t == T_KHATAM || is_sync_keyword(t))) break;
+        if (t == T_SHURO) depth++;
+        else if (t == T_KHATAM) depth--;
+        (*ip)++;
+    }
+    if (toks[*ip].sym == T_SEMI) (*ip)++;
+    Sym a = toks[*ip].sym;
+    while (*top > 1) {
+        Sym X = sst[*top - 1];
+        if (IS_T(X) ? X == a : table[NT(X)][a] >= 0) break;
+        (*top)--;
+    }
+}
+
 static Node *parse(FILE *tr)
 {
     int cap = 1024, top = 0;
@@ -313,7 +422,7 @@ static Node *parse(FILE *tr)
     fputc('\n', tr);
 
     char sbuf[2048], ibuf[2048], c1[COL_W + 1], c2[COL_W + 1], act[160];
-    int ip = 0, step = 1, ok = 0;
+    int ip = 0, step = 1, done = 0, last_err_ip = -1;
 
     for (;;) {
         Sym X = sst[top - 1];
@@ -325,17 +434,26 @@ static Node *parse(FILE *tr)
         clip(c1, sbuf); clip(c2, ibuf);
 
         if (X == T_END && a->sym == T_END) {
-            fprintf(tr, "%-5d| %-*s | %-*s | ACCEPT\n", step, COL_W, c1, COL_W, c2);
-            ok = 1;
+            fprintf(tr, "%-5d| %-*s | %-*s | %s\n", step, COL_W, c1, COL_W, c2, nsyntax ? "END (with errors)" : "ACCEPT");
+            done = 1;
             break;
         }
-        if (IS_T(X)) {
-            if (X != a->sym) {
-                fprintf(tr, "%-5d| %-*s | %-*s | ERROR: expected '%s'\n", step, COL_W, c1, COL_W, c2, SYM_NAME[X]);
-                fprintf(stderr, "Syntax error (line %d, col %d): expected '%s' but found '%s'\n",
-                        a->line, a->col, SYM_NAME[X], a->lex);
-                break;
+        int bad = IS_T(X) ? (X != a->sym) : (table[NT(X)][a->sym] < 0);
+        if (bad) {
+            if (ip == last_err_ip) {                      /* no progress since the last error: */
+                if (a->sym == T_END) { top = 1; continue; }       /* nothing left to read */
+                ip++; continue;                                    /* drop one token      */
             }
+            fprintf(tr, "%-5d| %-*s | %-*s | ERROR: %s %s, recovering\n", step, COL_W, c1, COL_W, c2,
+                    IS_T(X) ? "expected" : "no rule for", SYM_NAME[X]);
+            int semi = syntax_error(ip, X);
+            if (nsyntax >= MAX_SYNTAX_ERRORS) { fprintf(stderr, "too many syntax errors, stopping\n"); break; }
+            if (!(semi && insert_semicolon(sst, &top))) recover(sst, &top, &ip);
+            last_err_ip = ip;
+            step++;
+            continue;
+        }
+        if (IS_T(X)) {
             snprintf(act, sizeof act, "match '%s'", a->lex);
             Node *n = nst[top - 1];
             strcpy(n->lex, a->lex);
@@ -343,15 +461,6 @@ static Node *parse(FILE *tr)
             top--; ip++;
         } else {
             int p = table[NT(X)][a->sym];
-            if (p < 0) {
-                fprintf(tr, "%-5d| %-*s | %-*s | ERROR: no rule M[%s, %s]\n",
-                        step, COL_W, c1, COL_W, c2, SYM_NAME[X], SYM_NAME[a->sym]);
-                fprintf(stderr, "Syntax error (line %d, col %d): unexpected '%s' in %s; expected one of:",
-                        a->line, a->col, a->lex, SYM_NAME[X]);
-                for (int t = 0; t < NUM_T; t++) if (table[NT(X)][t] >= 0) fprintf(stderr, " %s", SYM_NAME[t]);
-                fprintf(stderr, "\n");
-                break;
-            }
             int k = snprintf(act, sizeof act, "%d: %s ->", p + 1, SYM_NAME[X]);
             if (G[p].len == 0) snprintf(act + k, sizeof act - (size_t)k, " eps");
             for (int i = 0; i < G[p].len; i++)
@@ -372,7 +481,10 @@ static Node *parse(FILE *tr)
         fprintf(tr, "%-5d| %-*s | %-*s | %s\n", step, COL_W, c1, COL_W, c2, act);
         step++;
     }
-    fprintf(tr, "\n%s after %d steps\n", ok ? "ACCEPTED" : "REJECTED", step);
+    int ok = done && nsyntax == 0;
+    fprintf(tr, "\n%s after %d steps", ok ? "ACCEPTED" : "REJECTED", step);
+    if (nsyntax) fprintf(tr, " (%d syntax error%s)", nsyntax, nsyntax == 1 ? "" : "s");
+    fprintf(tr, "\n");
     free(sst); free(nst);
     if (!ok) { free_tree(root); return NULL; }
     return root;
@@ -407,7 +519,7 @@ int main(int argc, char **argv)
     fprintf(tr, "# CITU-TRACE v1 input=%s\n", tok_path);
     Node *root = parse(tr);
     fclose(tr);
-    if (!root) { fprintf(stderr, "[parser] REJECTED, see %s\n", p_trace); return 1; }
+    if (!root) { fprintf(stderr, "[parser] REJECTED with %d syntax error(s), see %s\n", nsyntax, p_trace); return 1; }
 
     FILE *o = fopen(p_tree, "w");
     if (!o) { perror(p_tree); return 1; }

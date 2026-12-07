@@ -1,0 +1,10 @@
+// parser test: three separate errors; all three must be reported in one run
+int32 main()
+shuro
+    int32 x;
+    x meindalo 5
+    agar (x > 1)
+        x meindalo 2;
+    x meindalo (x + ;
+    wapis x;
+khatam
