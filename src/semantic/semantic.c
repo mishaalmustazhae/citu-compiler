@@ -135,7 +135,7 @@ typedef struct {
     Type ret;
     int  nparams;
     Type param[16];
-    int  symid, framesize, has_return, line;
+    int  symid, framesize, line;
 } FuncSig;
 
 static Symbol   *syms[2048];   static int nsyms;
@@ -149,17 +149,36 @@ static int   loop_depth;
 static int   cur_func = -1;
 
 /* diagnostics are kept so they can also be written into prog.sym */
-static char  diag[512][200];  static int ndiag;
+typedef struct { int line, col, is_err, seq; char text[200]; } Diag;
+static Diag  diag[512];  static int ndiag;
 static int   nerrors, nwarnings;
 
 static void report(int is_err, int line, int col, const char *fmt, ...)
 {
     char msg[160];
     va_list ap; va_start(ap, fmt); vsnprintf(msg, sizeof msg, fmt, ap); va_end(ap);
-    if (ndiag < 512)
-        snprintf(diag[ndiag++], sizeof diag[0], "%d:%d: %s: %s", line, col, is_err ? "error" : "warning", msg);
-    fprintf(stderr, "%d:%d: %s: %s\n", line, col, is_err ? "error" : "warning", msg);
+    if (ndiag < 512) {
+        Diag *d = &diag[ndiag];
+        d->line = line; d->col = col; d->is_err = is_err; d->seq = ndiag;
+        snprintf(d->text, sizeof d->text, "%d:%d: %s: %s", line, col, is_err ? "error" : "warning", msg);
+        ndiag++;
+    }
     if (is_err) nerrors++; else nwarnings++;
+}
+
+/* diagnostics are collected while checking, then sorted by position
+   (ties keep the order they were found in) and printed once */
+static int diag_cmp(const void *a, const void *b)
+{
+    const Diag *x = a, *y = b;
+    if (x->line != y->line) return x->line - y->line;
+    if (x->col  != y->col)  return x->col  - y->col;
+    return x->seq - y->seq;
+}
+static void emit_diagnostics(void)
+{
+    qsort(diag, (size_t)ndiag, sizeof diag[0], diag_cmp);
+    for (int i = 0; i < ndiag; i++) fprintf(stderr, "%s\n", diag[i].text);
 }
 #define ERR(n, ...)  report(1, (n)->line, (n)->col, __VA_ARGS__)
 #define WARN(n, ...) report(0, (n)->line, (n)->col, __VA_ARGS__)
@@ -567,7 +586,6 @@ static void check_stmt(Node *stmt)
     case N_RETURN: {
         FuncSig *f = &funcs[cur_func];
         Node *rv = s->kid[1];
-        f->has_return = 1;
         if (rv->nkids) {
             Type v = check_expr(rv->kid[0]);
             if (f->ret.base == B_VOID) ERR(s->kid[0], "khali function '%s' cannot return a value", f->name);
@@ -593,9 +611,51 @@ static void check_stmt(Node *stmt)
     }
 }
 
+/* first token of a subtree, for positions */
+static Node *first_token(Node *n)
+{
+    while (n && !n->is_t) n = n->nkids ? n->kid[0] : NULL;
+    return n;
+}
+
+/* checks each statement; the first statement right after a wapis or nikal
+   in the same list can never run, so it gets a warning */
 static void check_stmtlist(Node *sl)
 {
-    for (; sl->nkids; sl = sl->kid[1]) check_stmt(sl->kid[0]);
+    const char *after = NULL;
+    for (; sl->nkids; sl = sl->kid[1]) {
+        Node *stmt = sl->kid[0];
+        if (after) {
+            Node *t = first_token(stmt);
+            if (t) WARN(t, "unreachable statement after '%s'", after);
+            after = NULL;
+        }
+        check_stmt(stmt);
+        Sym k = stmt->kid[0]->sym;
+        if (k == N_RETURN) after = "wapis";
+        else if (k == N_BREAK) after = "nikal";
+    }
+}
+
+/* ---- does a statement list always end in wapis? ---- */
+static int list_returns(Node *sl);
+
+static int stmt_returns(Node *stmt)
+{
+    Node *s = stmt->kid[0];
+    switch (s->sym) {
+    case N_RETURN: return 1;
+    case N_BLOCK:  return list_returns(s->kid[1]);
+    case N_IF:     /* only with magar, and both branches must return */
+        return s->kid[5]->nkids && list_returns(s->kid[4]->kid[1]) && list_returns(s->kid[5]->kid[1]->kid[1]);
+    default:       return 0;   /* jabtak may run zero times; others never return */
+    }
+}
+
+static int list_returns(Node *sl)
+{
+    for (; sl->nkids; sl = sl->kid[1]) if (stmt_returns(sl->kid[0])) return 1;
+    return 0;
 }
 
 /* ======================= 7. TOP LEVEL ======================= */
@@ -640,8 +700,8 @@ static void check_function(Node *idn, Node *params, Node *block)
     check_block(block, 0);                                     /* body shares the func scope */
     pop_scope();
     f->framesize = align_up(f_off, 4);
-    if (f->ret.base != B_VOID && !f->has_return)
-        WARN(idn, "function '%s' never returns a value with 'wapis'", f->name);
+    if (f->ret.base != B_VOID && !list_returns(block->kid[1]))
+        ERR(idn, "function '%s' does not return a value on every path", f->name);
     cur_func = -1;
 }
 
@@ -713,7 +773,7 @@ static void write_sym(const char *path, const char *input)
                 s->scope, s->line, s->kind == K_FUNC ? -1 : s->offset, s->size);
     }
     fprintf(o, "# GLOBALS size=%d\n", align_up(g_off, 4));
-    for (int i = 0; i < ndiag; i++) fprintf(o, "# %s\n", diag[i]);
+    for (int i = 0; i < ndiag; i++) fprintf(o, "# %s\n", diag[i].text);
     fprintf(o, "# END scopes=%d symbols=%d errors=%d warnings=%d\n", nscopes, nsyms, nerrors, nwarnings);
     fclose(o);
 }
@@ -761,6 +821,7 @@ int main(int argc, char **argv)
     pass2(root);
     pop_scope();
 
+    emit_diagnostics();
     write_sym(p_sym, tree_path);
     write_atree(p_atree, tree_path, root);
 

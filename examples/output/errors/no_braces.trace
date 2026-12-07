@@ -51,6 +51,22 @@ STEP | STACK (top on left)                          | INPUT                     
 48   | num ExprT ) Block Else StmtList khatam To... | num ) id meindalo num ; wapis id ; khatam $  | match '1'
 49   | ExprT ) Block Else StmtList khatam TopLis... | ) id meindalo num ; wapis id ; khatam $      | 59: ExprT -> eps
 50   | ) Block Else StmtList khatam TopList $       | ) id meindalo num ; wapis id ; khatam $      | match ')'
-51   | Block Else StmtList khatam TopList $         | id meindalo num ; wapis id ; khatam $        | ERROR: no rule M[Block, id]
+51   | Block Else StmtList khatam TopList $         | id meindalo num ; wapis id ; khatam $        | ERROR: no rule for Block, recovering
+52   | Else StmtList khatam TopList $               | wapis id ; khatam $                          | 41: Else -> eps
+53   | StmtList khatam TopList $                    | wapis id ; khatam $                          | 19: StmtList -> Stmt StmtList
+54   | Stmt StmtList khatam TopList $               | wapis id ; khatam $                          | 25: Stmt -> Return
+55   | Return StmtList khatam TopList $             | wapis id ; khatam $                          | 43: Return -> wapis RetVal ;
+56   | wapis RetVal ; StmtList khatam TopList $     | wapis id ; khatam $                          | match 'wapis'
+57   | RetVal ; StmtList khatam TopList $           | id ; khatam $                                | 44: RetVal -> Expr
+58   | Expr ; StmtList khatam TopList $             | id ; khatam $                                | 56: Expr -> Factor ExprT
+59   | Factor ExprT ; StmtList khatam TopList $     | id ; khatam $                                | 60: Factor -> id FactorTail
+60   | id FactorTail ExprT ; StmtList khatam Top... | id ; khatam $                                | match 'x'
+61   | FactorTail ExprT ; StmtList khatam TopLis... | ; khatam $                                   | 66: FactorTail -> eps
+62   | ExprT ; StmtList khatam TopList $            | ; khatam $                                   | 59: ExprT -> eps
+63   | ; StmtList khatam TopList $                  | ; khatam $                                   | match ';'
+64   | StmtList khatam TopList $                    | khatam $                                     | 20: StmtList -> eps
+65   | khatam TopList $                             | khatam $                                     | match 'khatam'
+66   | TopList $                                    | $                                            | 3: TopList -> eps
+67   | $                                            | $                                            | END (with errors)
 
-REJECTED after 51 steps
+REJECTED after 67 steps (1 syntax error)

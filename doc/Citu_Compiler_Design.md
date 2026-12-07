@@ -210,7 +210,7 @@ khatam
 
 - `no_braces.citu` has an `agar` whose body is a single statement without `shuro … khatam`. The parser reports `Syntax error (line 9, col 9): expected 'shuro' but found 'x' (Citu requires shuro ... khatam around every block)`. This is the "no if without braces" rule enforced by the grammar.
 - `bad_chars.citu` contains `9abc` and `@`. The lexer reports both, writes them as `ERROR` tokens, and does not start the parser.
-- `sem_errors.citu` is syntactically valid, so the lexer and parser accept it. It breaks every semantic rule once: the semantic module reports 19 errors and 8 warnings (§3.4.1), each on its own commented line, and does not start the next module.
+- `sem_errors.citu` is syntactically valid, so the lexer and parser accept it. It breaks every semantic rule once: the semantic module reports 20 errors and 8 warnings (§3.4.1), each on its own commented line, and does not start the next module.
 
 # 2. Citu Language Grammar
 
@@ -533,9 +533,20 @@ Syntax error (line 8, col 21): expected a value (a name, a number or '(') but fo
 | 11 | `wapis` with a value in a `khali` function; `wapis;` with no value in a non-`khali` function | error |
 | 12 | `nikal` outside a `jabtak` loop | error |
 | 13 | No function named `main` | error |
-| 14 | Float value stored into an integer (assignment, argument, return) | warning |
-| 15 | Wider integer stored into a narrower one (e.g. int32 into int16), or a literal that doesn't fit (e.g. 70000 into int16) | warning |
-| 16 | Variable declared but never used; non-`khali` function with no `wapis`; `main` taking parameters | warning |
+| 14 | A non-`khali` function that can reach its end without `wapis` ("does not return a value on every path") | error |
+| 15 | Float value stored into an integer (assignment, argument, return) | warning |
+| 16 | Wider integer stored into a narrower one (e.g. int32 into int16), or a literal that doesn't fit (e.g. 70000 into int16) | warning |
+| 17 | Variable declared but never used; `main` taking parameters | warning |
+| 18 | Unreachable statement: the first statement right after a `wapis` or `nikal` in the same list | warning |
+
+**Return paths (rule 14).** A statement list returns if any statement in it returns. A statement returns when it is:
+- a `wapis`
+- a bare `shuro … khatam` block whose list returns
+- an `agar` that has a `magar`, where both branches return
+
+A `jabtak` never counts, because its condition may be false the first time. Examples: `agar (a > 0) {wapis 1;} magar {wapis 2;}` passes, while `agar (a > 0) {wapis 1;}` with nothing after it, or a `wapis` only inside a loop, is an error.
+
+**Order.** Diagnostics are collected while checking, then sorted by line and column (ties keep the order they were found in) before they are printed and written into `.sym`. Unused-variable warnings, found when a scope closes, therefore appear at their own lines and not at the end.
 
 **Type rules.** All six types are numeric, so `+`, `-`, `<`, `>` and `=` work on any mix of them. The result of `a + b` or `a - b` has the wider of the two types, ranked char < int16 < uint16 < int32 < uint32 < float. A number literal takes the type of the other operand. A condition (`Cond`) gets type `bool`. Errors stop the pipeline. Warnings are reported, but the next module still runs.
 

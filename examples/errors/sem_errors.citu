@@ -25,7 +25,7 @@ khatam
 int32 noret()
 shuro
     int32 t;                       // W unused variable
-khatam                             // W never returns
+khatam                             // E does not return on every path
 
 int32 main()
 shuro
@@ -47,7 +47,7 @@ shuro
     main meindalo 5;               // E function used as variable
     zz();                          // E call to undeclared function
     i();                           // E calling a variable
-    nikal;                         // E break outside loop
+    nikal;                         // E break outside loop (next line: W unreachable)
     small meindalo i;              // W int32 into int16
     small meindalo 70000;          // W literal does not fit
     i meindalo 2.5;                // W float into int

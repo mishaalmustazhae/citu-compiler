@@ -1,0 +1,4 @@
+# 8:7: error: function 'no_else' does not return a value on every path
+# 13:7: error: function 'loop_only' does not return a value on every path
+# 30:9: warning: unreachable statement after 'nikal'
+# 33:5: warning: unreachable statement after 'wapis'

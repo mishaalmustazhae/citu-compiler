@@ -1,0 +1,39 @@
+// semantic test: every path must return; code after wapis/nikal is unreachable
+int32 both(int32 a)
+shuro
+    agar (a > 0) shuro wapis 1; khatam
+    magar shuro wapis 2; khatam
+khatam
+
+int32 no_else(int32 a)
+shuro
+    agar (a > 0) shuro wapis 1; khatam
+khatam
+
+int32 loop_only(int32 a)
+shuro
+    jabtak (a > 0) shuro wapis a; khatam
+khatam
+
+int32 nested(int32 a)
+shuro
+    shuro
+        wapis a;
+    khatam
+khatam
+
+int32 dead(int32 a)
+shuro
+    jabtak (a > 0)
+    shuro
+        nikal;
+        a meindalo a - 1;
+    khatam
+    wapis a;
+    a meindalo 0;
+khatam
+
+int32 main()
+shuro
+    wapis both(1) + no_else(1) + loop_only(1) + nested(1) + dead(1);
+khatam
