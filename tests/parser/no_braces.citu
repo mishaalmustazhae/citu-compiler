@@ -1,0 +1,11 @@
+// Should be REJECTED: Citu does not allow agar without shuro ... khatam,
+// even for a single statement.
+
+int32 main()
+shuro
+    int32 x;
+    x meindalo 5;
+    agar (x > 1)
+        x meindalo 2;
+    wapis x;
+khatam

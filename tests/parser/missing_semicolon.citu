@@ -1,0 +1,7 @@
+// parser test: missing ';' after an assignment, must be REJECTED
+int32 main()
+shuro
+    int32 x;
+    x meindalo 5
+    wapis x;
+khatam

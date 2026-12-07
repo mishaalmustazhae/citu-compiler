@@ -1,0 +1,64 @@
+// Should be REJECTED by the semantic analyzer. Each line marked E is an error,
+// W is a warning. Syntax is valid, so the lexer and parser accept it.
+
+dhancha Point
+shuro
+    int32 x;
+    int32 x;                       // E duplicate field
+khatam;
+
+dhancha Shape s;                   // E unknown struct type
+int16 g[0];                        // E array size out of range
+int16 count;
+int16 count;                       // E redeclared global
+
+khali log(int32 v)
+shuro
+    wapis v;                       // E khali function returns a value
+khatam
+
+int32 add(int32 a, int32 b)
+shuro
+    wapis;                         // E missing return value
+khatam
+
+int32 noret()
+shuro
+    int32 t;                       // W unused variable
+khatam                             // W never returns
+
+int32 main()
+shuro
+    int32 i;
+    int16 small;
+    float f;
+    dhancha Point p;
+    int32 arr[4];
+
+    i meindalo y + 1;              // E undeclared variable
+    i meindalo add(1);             // E wrong argument count
+    i meindalo log(2);             // E khali function used in expression
+    i meindalo arr;                // E array without index
+    i meindalo p;                  // E struct used as a whole
+    p.z meindalo 1;                // E no such field
+    i.x meindalo 2;                // E . on a non-struct
+    small[1] meindalo 3;           // E index on a non-array
+    arr[f] meindalo 4;             // E float index
+    main meindalo 5;               // E function used as variable
+    zz();                          // E call to undeclared function
+    i();                           // E calling a variable
+    nikal;                         // E break outside loop
+    small meindalo i;              // W int32 into int16
+    small meindalo 70000;          // W literal does not fit
+    i meindalo 2.5;                // W float into int
+    f meindalo i + 1.5;
+    shuro
+        int32 i;                   // ok: shadows outer i in a new block
+        i meindalo 1;
+    khatam
+    jabtak (i < 3)
+    shuro
+        nikal;                     // ok inside loop
+    khatam
+    wapis 0;
+khatam

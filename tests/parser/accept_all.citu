@@ -1,0 +1,15 @@
+// parser test: every construct in one program, must be ACCEPTED
+dhancha P shuro int32 x; char c[4]; khatam;
+dhancha P gp;
+float f;
+khali k() shuro khatam
+int32 g(int32 a, uint16 b, float c)
+shuro
+    int16 arr[3];
+    dhancha P p;
+    shuro khatam
+    jabtak (a < b) shuro nikal; khatam
+    agar (a = 1) shuro k(); khatam magar shuro arr[0] meindalo (a - b) + g(1, 2, 3); khatam
+    p.x meindalo p.x + gp.x;
+    wapis;
+khatam

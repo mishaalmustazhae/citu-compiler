@@ -1,0 +1,16 @@
+// semantic test: legal shadowing, recursion and forward calls, no diagnostics
+int32 later(int32 n)
+shuro
+    agar (n < 1) shuro wapis 0; khatam
+    wapis n + later(n - 1);
+khatam
+int32 main()
+shuro
+    int32 i;
+    i meindalo later(3);
+    shuro
+        int32 i;
+        i meindalo 2;
+        wapis i;
+    khatam
+khatam

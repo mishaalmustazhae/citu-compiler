@@ -1,0 +1,3 @@
+// lexer test: keywords vs identifiers (longest match, then keyword lookup)
+agar agarx magar1 _x int16 int160 uint16 Int16 jabtak_ shuro khatam meindalo
+nikal wapis dhancha khali float char x9 a_b_c

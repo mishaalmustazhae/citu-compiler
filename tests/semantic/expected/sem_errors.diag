@@ -1,0 +1,27 @@
+# 7:11: error: struct 'Point' has two fields named 'x'
+# 10:9: error: unknown struct type 'Shape'
+# 11:9: error: array size 0 is out of range (1..65535)
+# 13:7: error: 'count' is already declared in this scope (line 12)
+# 17:5: error: khali function 'log' cannot return a value
+# 22:5: error: function 'add' must return a value of type int32
+# 27:11: warning: variable 't' is declared but never used
+# 25:7: warning: function 'noret' never returns a value with 'wapis'
+# 38:16: error: 'y' is not declared
+# 39:16: error: function 'add' takes 2 argument(s) but 1 given
+# 40:16: error: khali function 'log' has no value and cannot be used in an expression
+# 41:16: error: array 'arr' used without an index
+# 42:16: error: struct variable 'p' cannot be used in arithmetic as a whole; use a field like p.x
+# 43:7: error: struct 'Point' has no field named 'z'
+# 44:5: error: 'i' is not a struct variable, so '.x' is invalid
+# 45:5: error: 'small' is not an array and cannot be indexed
+# 46:8: error: array index must be a whole number, not float
+# 47:5: error: function 'main' used as a variable (missing ( ) ?)
+# 48:5: error: call to undeclared function 'zz'
+# 49:5: error: 'i' is not a function
+# 50:5: error: 'nikal' (break) is only allowed inside 'jabtak'
+# 51:11: warning: assignment: int32 value stored in int16 may lose data
+# 52:11: warning: assignment: 70000 does not fit in int16
+# 53:7: warning: assignment: float value converted to int32, the fraction is lost
+# 10:15: warning: variable 's' is declared but never used
+# 11:7: warning: variable 'g' is declared but never used
+# 12:7: warning: variable 'count' is declared but never used

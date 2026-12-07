@@ -1,29 +1,58 @@
 #!/bin/sh
-# Regression tests for optimizer 1.
-# Each tests/opt1/<name>.citu is run through the whole pipeline and its
-# .otac is compared with tests/opt1/expected/<name>.otac (header and footer
-# comment lines are ignored, only the quads are compared).
-#   ./tests/run_tests.sh            run all tests
-#   ./tests/run_tests.sh --update   rewrite the expected files (check them by hand!)
+# Regression tests for every phase built so far.
+#   tests/lexer/X.citu     -> compares the token rows of X.tok
+#   tests/parser/X.citu    -> compares ACCEPTED, or the syntax error lines
+#   tests/semantic/X.citu  -> compares the diagnostics written into X.sym
+#   tests/opt1/X.citu and examples/ex*.citu -> compares the quads of X.otac
+# Usage: ./tests/run_tests.sh [--update]   (--update rewrites expected files:
+#        check every changed file by hand before committing it)
 cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d)
 pass=0; fail=0
-for src in tests/opt1/*.citu examples/ex*.citu; do
-    name=$(basename "$src" .citu)
-    exp=tests/opt1/expected/$name.otac
-    ./bin/lexer "$src" "$out" >/dev/null 2>&1
-    if [ ! -f "$out/$name.otac" ]; then
-        echo "FAIL $name: pipeline produced no .otac"; fail=$((fail + 1)); continue
-    fi
-    grep -v '^#' "$out/$name.otac" > "$out/$name.got"
-    if [ "$1" = "--update" ]; then cp "$out/$name.got" "$exp"; echo "updated $exp"; continue; fi
-    if diff -u "$exp" "$out/$name.got" > "$out/$name.diff"; then
-        echo "ok   $name"; pass=$((pass + 1))
+UPDATE=$1
+
+check() {   # check <suite> <name> <got-file>
+    exp=tests/$1/expected/$2.${3##*.}
+    if [ "$UPDATE" = "--update" ]; then cp "$3" "$exp"; return; fi
+    if diff -u "$exp" "$3" > "$out/diff"; then
+        echo "ok   $1/$2"; pass=$((pass + 1))
     else
-        echo "FAIL $name"; cat "$out/$name.diff"; fail=$((fail + 1))
+        echo "FAIL $1/$2"; cat "$out/diff"; fail=$((fail + 1))
     fi
+}
+
+run() {     # run the whole pipeline from the lexer, keep stderr
+    rm -rf "$out/w"; mkdir -p "$out/w"
+    ./bin/lexer "$1" "$out/w" > "$out/w/stdout" 2> "$out/w/stderr"
+}
+
+for src in tests/lexer/*.citu; do
+    n=$(basename "$src" .citu); run "$src"
+    grep -v '^#' "$out/w/$n.tok" > "$out/$n.tok"
+    check lexer "$n" "$out/$n.tok"
 done
+
+for src in tests/parser/*.citu; do
+    n=$(basename "$src" .citu); run "$src"
+    if [ -f "$out/w/$n.tree" ]; then echo ACCEPTED > "$out/$n.result"
+    else grep 'Syntax error' "$out/w/stderr" > "$out/$n.result"; fi
+    check parser "$n" "$out/$n.result"
+done
+
+for src in tests/semantic/*.citu; do
+    n=$(basename "$src" .citu); run "$src"
+    grep -E '^# [0-9]+:[0-9]+: (error|warning):' "$out/w/$n.sym" > "$out/$n.diag"
+    check semantic "$n" "$out/$n.diag"
+done
+
+for src in tests/opt1/*.citu examples/ex*.citu; do
+    n=$(basename "$src" .citu); run "$src"
+    if [ ! -f "$out/w/$n.otac" ]; then echo "FAIL opt1/$n: no .otac"; fail=$((fail + 1)); continue; fi
+    grep -v '^#' "$out/w/$n.otac" > "$out/$n.otac"
+    check opt1 "$n" "$out/$n.otac"
+done
+
 rm -rf "$out"
-[ "$1" = "--update" ] && exit 0
+[ "$UPDATE" = "--update" ] && { echo "expected files updated"; exit 0; }
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
