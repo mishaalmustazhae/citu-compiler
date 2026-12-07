@@ -246,15 +246,22 @@ The lexer reads characters and groups them into tokens using the **longest match
 | Relational | `<` `>` `=` | `=` compares and never assigns |
 | Arithmetic | `+` `-` | |
 | Punctuation | `(` `)` `[` `]` `;` `,` `.` | `.` is member access |
-| Comment | `//` up to the end of the line | discarded |
+| Comment | `//` up to the end of the line, or `/*` … `*/` (may span lines; `//` inside it is ignored) | discarded; newlines inside a block comment still count for line numbers |
 | White space | space, tab, CR, newline | discarded; a newline advances the line count |
 | End of input | `$` | added by the parser after the last token |
 
-**Lexical errors** (reported with line and column, written to `.tok` as `ERROR`, parser not started):
+**Lexical errors** (reported with line and column, the source line and a `^` under the column; written to `.tok` as `ERROR`; parser not started):
 
 - a character outside the alphabet, e.g. `@ # $ & ! { }`
 - a malformed number: digits immediately followed by letters, e.g. `9abc`
 - an identifier longer than 31 characters
+- a `/*` comment that is never closed (one error, at the position where it opens)
+
+```
+Lexical error (line 3, col 1): malformed number '9abc'
+    9abc @ #
+    ^
+```
 
 ## 2.3 Syntax rules
 

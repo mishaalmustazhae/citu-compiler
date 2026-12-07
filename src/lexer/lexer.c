@@ -6,6 +6,10 @@
  * Writes:  <outdir>/<stem>.tok
  * Then:    triggers the parser module with the .tok file.
  *
+ * Comments: // to the end of the line, and block comments that open with a
+ * slash-star and close with star-slash (they may span lines).
+ * Every lexical error is reported with its source line and a ^ under it.
+ *
  * A hand-coded DFA: the first character picks the path (letter -> word,
  * digit -> number, symbol -> operator/punctuation). Longest match is used,
  * and a word is looked up in the keyword table after it is fully read.
@@ -45,10 +49,24 @@ static void add_token(Sym s, const char *lex, int len, int line, int col)
     t->col  = col;
 }
 
+static const char *g_src;      /* whole source, for showing the line of an error */
+
+/* print source line 'line' and a caret under column 'col' */
+static void show_line(int line, int col)
+{
+    const char *p = g_src;
+    for (int l = 1; l < line && *p; p++) if (*p == '\n') l++;
+    int n = (int)strcspn(p, "\r\n");
+    fprintf(stderr, "    %.*s\n    ", n, p);
+    for (int i = 1; i < col; i++) fputc(p[i - 1] == '\t' ? '\t' : ' ', stderr);
+    fputs("^\n", stderr);
+}
+
 /* errors are kept in the stream as ERROR tokens (sym = NUM_T) */
 static void lex_error(const char *msg, const char *lex, int len, int line, int col)
 {
     fprintf(stderr, "Lexical error (line %d, col %d): %s '%.*s'\n", line, col, msg, len, lex);
+    show_line(line, col);
     add_token(NUM_T, lex, len, line, col);
     nerrors++;
 }
@@ -57,6 +75,7 @@ static void tokenize(const char *src)
 {
     int line = 1;
     const char *p = src, *line_start = src;
+    g_src = src;
 
     while (*p) {
         int col = (int)(p - line_start) + 1;
@@ -66,6 +85,21 @@ static void tokenize(const char *src)
 
         /* comment: // to end of line */
         if (p[0] == '/' && p[1] == '/') { while (*p && *p != '\n') p++; continue; }
+
+        /* block comment, slash-star ... star-slash (may span lines; an
+           unclosed one is an error at the position where it opens) */
+        if (p[0] == '/' && p[1] == '*') {
+            const char *open = p;
+            int oline = line, ocol = col;
+            p += 2;
+            while (*p && !(p[0] == '*' && p[1] == '/')) {
+                if (*p == '\n') { line++; line_start = p + 1; }
+                p++;
+            }
+            if (*p) p += 2;
+            else lex_error("unterminated /* comment", open, 2, oline, ocol);
+            continue;
+        }
 
         const char *start = p;
 

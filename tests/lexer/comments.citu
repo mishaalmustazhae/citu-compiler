@@ -1,0 +1,7 @@
+// lexer test: comments
+a /* one line */ b
+/* spans
+   two lines // a line comment inside is ignored */ c
+d /* x */ /* y */ e   // code after a comment on the same line
+f /* never closed
+g h
