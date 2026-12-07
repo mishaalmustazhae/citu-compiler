@@ -13,7 +13,8 @@ Citu (also called C2) is a small C-like language that uses Urdu keywords. This d
 2. The complete Citu grammar: lexical rules and syntax rules
 3. The data structures used inside each module
 4. The format of the intermediate file each module writes
-5. The Git repository: student ID, URL and access
+5. Changes made to earlier phases after they were submitted
+6. The Git repository: student ID, URL and access
 
 ## 0.1 Pipeline and module coordination
 
@@ -802,6 +803,26 @@ Three-address code stored as quadruples, one per line. This is the real output f
 
 Operands are temporaries (`t1`), labels (`L1`), literals (`10`, `2.5`), variables (`total`, or `name@id` when the name is shared, see §3.5), struct field names (in `FIELD`/`STFLD`), function names and argument counts. Unused fields are `-`.
 
+**Source-line notes.** Before the quads of each statement (and before each `FUNC`), the ICG writes a comment `# line N: <source text>`. These are ordinary `#` comment lines, so the data rows, the IDX numbering and every reader (including optimizer 1, which drops them from `.otac`) are unchanged. The ICG finds the source file only through the files themselves: it follows the headers `.atree` → `.tree` → `.tok`, whose `source=` names the `.citu`. The real `ex1_sum.tac` reads:
+
+```
+# line 4: int32 jama(int32 n)
+0→FUNC→jama→1→-
+# line 8: i meindalo 1;
+1→ASSIGN→1→-→i
+# line 9: total meindalo 0;
+2→ASSIGN→0→-→total
+# line 10: jabtak (i < n + 1)
+3→LABEL→-→-→L1
+4→ADD→n→1→t1
+5→IFGE→i→t1→L2
+# line 12: total meindalo total + i;
+6→ADD→total→i→t2
+7→ASSIGN→t2→-→total
+```
+
+`.ptac` shows the same notes as `; line N: …` lines.
+
 | OP | Meaning |
 |---|---|
 | `ASSIGN a - r` | r = a |
@@ -961,7 +982,19 @@ jama→ex1_sum.o→.text→0x401080
 # END symbols=3 unresolved=0
 ```
 
-# 5. Git Repository
+# 5. Changes after the phase submissions
+
+After Phases 1–5 were submitted, the earlier phases were improved in five commits made about two hours apart on 7 December 2026. Each commit was tested with `make test` before it was pushed.
+
+| Commit | Time | Phase improved | What changed |
+|---|---|---|---|
+| `430c0c3` | 09:32 | tests | `make test` now also covers the lexer (token rows), parser (accept/reject and messages) and semantic analyzer (diagnostics), not only optimizer 1 |
+| `9ea8518` | 11:36 | lexer | `/* … */` block comments (may span lines; an unclosed one is one error); every lexical error shows the source line with a `^` under the column |
+| `e869c4d` | 13:37 | parser | error recovery: one run reports every syntax error (missing `;` repaired by insertion, otherwise panic mode that skips whole `shuro … khatam` blocks); clearer messages such as `missing ';' after line 5` |
+| `17a0673` | 15:36 | semantic | "does not return a value on every path" error, unreachable-statement warning after `wapis`/`nikal`, diagnostics sorted by line |
+| this commit | ~17:40 | ICG + docs | `# line N: <source>` notes in `.tac`/`.ptac`; this section |
+
+# 6. Git Repository
 
 | | |
 |---|---|
@@ -971,7 +1004,7 @@ jama→ex1_sum.o→.text→0x401080
 | **Visibility** | Private |
 | **Access given to** | umarsuleman@gmail.com (instructor), mscs24052@itu.edu.pk (TA), as collaborators |
 
-## 5.1 Commit plan
+## 6.1 Commit plan
 
 Each phase is submitted as its own commit:
 
@@ -983,7 +1016,7 @@ Each phase is submitted as its own commit:
 | Phase 4: Code generation 1 | `src/icg/icg.c` in 7 commits (skeleton and readers → quads and frames → expressions → arrays/structs → control flow → calls/returns → readable view, hand-off, outputs and docs) |
 | Phase 5: Optimizer 1 | `src/opt1/opt1.c` and `tests/` in 7 commits: control-flow cleanup → folding, propagation, coalescing, dead temps → regression tests → algebraic simplification → local CSE and store forwarding → dead stores → optimization log and docs |
 
-## 5.2 Repository layout
+## 6.2 Repository layout
 
 ```
 citu-compiler/
@@ -1008,7 +1041,7 @@ citu-compiler/
     └── opt1/opt1.c  Module 5
 ```
 
-## 5.3 Build and run
+## 6.3 Build and run
 
 ```
 make                                  # builds bin/lexer, bin/parser, bin/semantic, bin/icg, bin/opt1

@@ -47,6 +47,10 @@ Each module is a separate program. It reads a file, writes a file, then starts t
 | 8 | Create executable | planned |
 | 9 | Linker | planned |
 
+## Since the phase submissions
+
+The earlier phases keep improving: full-suite `make test`, lexer block comments and caret errors, parser error recovery, return-path checks in the semantic analyzer, and source-line notes in the intermediate code. See section 5 of the design document.
+
 ## Build and run
 
 ```

@@ -1,23 +1,33 @@
 # readable view of the .tac file (not read by any module)
 
+; line 4: int32 jama(int32 n)
 func jama (1 params):
+        ; line 8: i meindalo 1;
    1    i = 1
+        ; line 9: total meindalo 0;
    2    total = 0
+        ; line 10: jabtak (i < n + 1)
 L1:
    4    t1 = n + 1
    5    if i >= t1 goto L2
+        ; line 12: total meindalo total + i;
    6    t2 = total + i
    7    total = t2
+        ; line 13: i meindalo i + 1;
    8    t3 = i + 1
    9    i = t3
   10    goto L1
 L2:
+        ; line 15: wapis total;
   12    return total
 end jama
 
+; line 18: int32 main()
 func main (0 params):
+        ; line 21: result meindalo jama(10);
   15    param 10
   16    t4 = call jama, 1
   17    result = t4
+        ; line 22: wapis 0;
   18    return 0
 end main

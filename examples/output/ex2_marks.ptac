@@ -1,41 +1,61 @@
 # readable view of the .tac file (not read by any module)
 global marks : int16[5]
 
+; line 6: khali bharo()
 func bharo (0 params):
+        ; line 8: marks[0] meindalo 45;
    2    marks[0] = 45
+        ; line 9: marks[1] meindalo 72;
    3    marks[1] = 72
+        ; line 10: marks[2] meindalo 38;
    4    marks[2] = 38
+        ; line 11: marks[3] meindalo 91;
    5    marks[3] = 91
+        ; line 12: marks[4] meindalo 60;
    6    marks[4] = 60
    7    return
 end bharo
 
+; line 15: int16 main()
 func main (0 params):
+        ; line 22: bharo();
   10    call bharo, 0
+        ; line 23: max meindalo marks[0];
   11    t1 = marks[0]
   12    max = t1
+        ; line 24: pass meindalo 0;
   13    pass = 0
+        ; line 25: fail meindalo 0;
   14    fail = 0
+        ; line 26: i meindalo 0;
   15    i = 0
+        ; line 28: jabtak (i < 5)
 L1:
   17    if i >= 5 goto L2
+        ; line 30: agar (marks[i] > max)
   18    t2 = marks[i]
   19    if t2 <= max goto L3
+        ; line 32: max meindalo marks[i];
   20    t3 = marks[i]
   21    max = t3
 L3:
+        ; line 35: agar (marks[i] > 49)
   23    t4 = marks[i]
   24    if t4 <= 49 goto L4
+        ; line 37: pass meindalo pass + 1;
   25    t5 = pass + 1
   26    pass = t5
   27    goto L5
 L4:
+        ; line 41: fail meindalo fail + 1;
   29    t6 = fail + 1
   30    fail = t6
 L5:
+        ; line 44: i meindalo i + 1;
   32    t7 = i + 1
   33    i = t7
   34    goto L1
 L2:
+        ; line 46: wapis max;
   36    return max
 end main

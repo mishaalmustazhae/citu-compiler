@@ -1,37 +1,52 @@
 # readable view of the .tac file (not read by any module)
 global origin : struct Point
 
+; line 12: int32 farq(int32 a, int32 b)
 func farq (2 params):
+        ; line 14: agar (a > b)
    2    if a <= b goto L1
+        ; line 16: wapis a - b;
    3    t1 = a - b
    4    return t1
    5    goto L2
 L1:
+        ; line 20: wapis b - a;
    7    t2 = b - a
    8    return t2
 L2:
   10    return
 end farq
 
+; line 24: int32 main()
 func main (0 params):
+        ; line 31: p.x meindalo 3;
   13    p.x = 3
+        ; line 32: p.y meindalo 7;
   14    p.y = 7
+        ; line 33: steps meindalo 0;
   15    steps = 0
+        ; line 35: jabtak (1 = 1)
 L3:
   17    if 1 != 1 goto L4
+        ; line 37: p.x meindalo p.x + 1;
   18    t3 = p.x
   19    t4 = t3 + 1
   20    p.x = t4
+        ; line 38: steps meindalo steps + 1;
   21    t5 = steps + 1
   22    steps = t5
+        ; line 39: agar (p.x = p.y)
   23    t6 = p.x
   24    t7 = p.y
   25    if t6 != t7 goto L5
+        ; line 41: nikal;
   26    goto L4
 L5:
   28    goto L3
 L4:
+        ; line 45: speed meindalo 2.5;
   30    speed = 2.5
+        ; line 46: wapis farq(p.x, origin.y) + steps;
   31    t8 = p.x
   32    t9 = origin.y
   33    param t8

@@ -6,6 +6,9 @@
  *          prog.sym     symbol table (same folder, same stem)
  * Writes:  prog.tac     quadruples: IDX OP ARG1 ARG2 RESULT
  *          prog.ptac    the same code written as readable statements
+ *          Both carry "line N: <source>" notes before each statement's code;
+ *          the source path is found by following the file headers
+ *          .atree -> .tree -> .tok -> .citu (comments only, quads unchanged).
  * Then:    triggers opt1 with prog.tac, or codegen if opt1 is not built yet.
  */
 #include <stdio.h>
@@ -342,9 +345,83 @@ static void gen_if(Node *n)
     emit(OP_LABEL, NULL, NULL, lend);
 }
 
+/* ---- source-line notes: "# line N: <source>" before a statement's quads ---- */
+
+static char **src_lines;      /* the original .citu, one entry per line (NULL if unknown) */
+static int    nsrc_lines;
+typedef struct { int quad, line; } LineMark;
+static LineMark marks[4096];
+static int      nmarks;
+
+/* first line of a file: "# CITU-xxx v1 input=PATH" or "... source=PATH" -> PATH */
+static int header_path(const char *file, const char *key, char *out, size_t n)
+{
+    FILE *f = fopen(file, "r");
+    if (!f) return 0;
+    char buf[1024];
+    int ok = 0;
+    if (fgets(buf, sizeof buf, f)) {
+        char *p = strstr(buf, key);
+        if (p) {
+            p += strlen(key);
+            p[strcspn(p, " \t\r\n")] = '\0';
+            snprintf(out, n, "%s", p);
+            ok = 1;
+        }
+    }
+    fclose(f);
+    return ok;
+}
+
+/* follow the file headers back to the source: .atree -> .tree -> .tok -> .citu */
+static void load_source(const char *atree_path)
+{
+    char tree[1024], tok[1024], src[1024];
+    if (!header_path(atree_path, "input=", tree, sizeof tree) ||
+        !header_path(tree, "input=", tok, sizeof tok) ||
+        !header_path(tok, "source=", src, sizeof src)) return;
+    FILE *f = fopen(src, "r");
+    if (!f) return;
+    char buf[1024];
+    int cap = 0;
+    while (fgets(buf, sizeof buf, f)) {
+        if (nsrc_lines == cap) { cap = cap ? cap * 2 : 256; src_lines = realloc(src_lines, (size_t)cap * sizeof(char *)); }
+        char *t = buf;
+        while (*t == ' ' || *t == '\t') t++;          /* trim */
+        size_t len = strcspn(t, "\r\n");
+        while (len && (t[len - 1] == ' ' || t[len - 1] == '\t')) len--;
+        src_lines[nsrc_lines] = malloc(len + 1);
+        memcpy(src_lines[nsrc_lines], t, len);
+        src_lines[nsrc_lines][len] = '\0';
+        nsrc_lines++;
+    }
+    fclose(f);
+}
+
+static void mark_line(int line)
+{
+    if (!src_lines || line < 1 || line > nsrc_lines || nmarks == 4096) return;
+    if (nmarks && marks[nmarks - 1].quad == nquads) marks[nmarks - 1].line = line;   /* nothing emitted since: replace */
+    else { marks[nmarks].quad = nquads; marks[nmarks].line = line; nmarks++; }
+}
+
+static int first_line(Node *n)
+{
+    while (n && !n->is_t) n = n->nkids ? n->kid[0] : NULL;
+    return n ? n->line : 0;
+}
+
+/* print every note attached just before quad i */
+static void print_marks(FILE *o, int i, const char *prefix)
+{
+    for (int k = 0; k < nmarks; k++)
+        if (marks[k].quad == i) fprintf(o, "%sline %d: %s\n", prefix, marks[k].line, src_lines[marks[k].line - 1]);
+}
+
 static void gen_stmt(Node *stmt)
 {
     Node *s = stmt->kid[0];
+    if (s->sym != N_DECL && s->sym != N_BLOCK) mark_line(first_line(s));
     switch (s->sym) {
     case N_DECL:   break;                        /* storage comes from .sym, no code */
     case N_IDSTMT: gen_idstmt(s); break;
@@ -375,6 +452,7 @@ static void gen_function(Node *idn, int nparams, Node *block)
 {
     char np[16];
     snprintf(np, sizeof np, "%d", nparams);
+    mark_line(idn->line);
     emit(OP_FUNC, idn->lex, np, NULL);
     gen_block(block);
     if (nquads == 0 || code[nquads - 1].op != OP_RET) emit(OP_RET, NULL, NULL, NULL);  /* fall off the end */
@@ -411,8 +489,10 @@ static int write_tac(const char *path, const char *input)
     FILE *o = fopen(path, "w");
     if (!o) { perror(path); return 0; }
     fprintf(o, "# CITU-TAC v1 input=%s\n# IDX\tOP\tARG1\tARG2\tRESULT\n", input);
-    for (int i = 0; i < nquads; i++)
+    for (int i = 0; i < nquads; i++) {
+        print_marks(o, i, "# ");
         fprintf(o, "%d\t%s\t%s\t%s\t%s\n", i, OP_NAME[code[i].op], code[i].arg1, code[i].arg2, code[i].result);
+    }
     fprintf(o, "# END quads=%d temps=%d labels=%d\n", nquads, ntemp, nlabel);
     fclose(o);
     return 1;
@@ -427,9 +507,11 @@ static void write_ptac(const char *path)
     for (int i = 0; i < nquads; i++) {
         Quad *q = &code[i];
         const char *a = q->arg1, *b = q->arg2, *r = q->result;
+        if (q->op == OP_FUNC) { fputc('\n', o); print_marks(o, i, "; "); }
+        else                  print_marks(o, i, "        ; ");
         switch (q->op) {
         case OP_GLOBAL:  fprintf(o, "global %s : %s\n", a, b); break;
-        case OP_FUNC:    fprintf(o, "\nfunc %s (%s params):\n", a, b); break;
+        case OP_FUNC:    fprintf(o, "func %s (%s params):\n", a, b); break;
         case OP_ENDFUNC: fprintf(o, "end %s\n", a); break;
         case OP_LABEL:   fprintf(o, "%s:\n", r); break;
         case OP_ASSIGN:  fprintf(o, "%4d    %s = %s\n", i, r, a); break;
@@ -474,6 +556,7 @@ int main(int argc, char **argv)
     snprintf(p_ptac, sizeof p_ptac, "%s/%s.ptac", dir, stem);
 
     Node *root = read_atree(atree_path);
+    load_source(atree_path);
     if (!root || root->sym != N_PROGRAM) { fprintf(stderr, "[icg] cannot read an annotated tree from %s\n", atree_path); return 1; }
     if (!read_sym(p_sym)) return 1;
 
