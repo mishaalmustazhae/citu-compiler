@@ -55,6 +55,7 @@ SYM	16	i	var	int32	5	56	32	4
 # 44:5: error: 'i' is not a struct variable, so '.x' is invalid
 # 45:5: error: 'small' is not an array and cannot be indexed
 # 46:8: error: array index must be a whole number, not float
+# 46:9: warning: 'f' is read before it is given a value
 # 47:5: error: function 'main' used as a variable (missing ( ) ?)
 # 48:5: error: call to undeclared function 'zz'
 # 49:5: error: 'i' is not a function
@@ -63,4 +64,4 @@ SYM	16	i	var	int32	5	56	32	4
 # 51:11: warning: assignment: int32 value stored in int16 may lose data
 # 52:11: warning: assignment: 70000 does not fit in int16
 # 53:7: warning: assignment: float value converted to int32, the fraction is lost
-# END scopes=7 symbols=17 errors=20 warnings=8
+# END scopes=7 symbols=17 errors=20 warnings=9

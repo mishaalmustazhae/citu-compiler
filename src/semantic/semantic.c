@@ -111,6 +111,7 @@ typedef struct Symbol {
     int  line, col;
     int  offset, size;
     int  uses;
+    int  assigned, warned_uninit;   /* scalar locals: given a value yet? */
     int  func;                       /* index into funcs[] (K_FUNC)  */
     struct Symbol *next;             /* hash-bucket chain            */
 } Symbol;
@@ -487,6 +488,14 @@ static Type check_id_use(Node *idn, Node *tail, int lvalue)
     s->uses++;
     Type t = s->type;
 
+    /* reading a local scalar variable that nothing has assigned yet (in
+       source order); globals start at 0 and parameters come from the caller */
+    if (!lvalue && first == T_END && s->kind == K_VAR && s->scope != 0 &&
+        !t.array_len && t.base != B_STRUCT && !s->assigned && !s->warned_uninit) {
+        WARN(idn, "'%s' is read before it is given a value", s->name);
+        s->warned_uninit = 1;
+    }
+
     if (first == T_LB) {                                   /* a[i] */
         Type it = check_expr(tail->kid[1]);
         if (!t.array_len) { ERR(idn, "'%s' is not an array and cannot be indexed", s->name); return mk(B_ERR); }
@@ -601,6 +610,7 @@ static void check_stmt(Node *stmt)
         Node *expr = tail->kid[2];
         Type rhs = check_expr(expr);
         check_store(lhs, rhs, expr, tail->kid[1], "assignment");
+        if (idn->symid >= 0 && idn->symid < nsyms) syms[idn->symid]->assigned = 1;   /* after the right side */
         break;
     }
     case N_BLOCK:

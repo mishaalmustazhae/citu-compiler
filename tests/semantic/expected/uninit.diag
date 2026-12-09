@@ -1,0 +1,2 @@
+# 10:16: warning: 'a' is read before it is given a value
+# 12:16: warning: 'c' is read before it is given a value

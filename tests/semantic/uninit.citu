@@ -1,0 +1,21 @@
+// semantic test: reading a local variable before it is given a value
+int32 g;
+
+int32 f(int32 p)
+shuro
+    int32 a;
+    int32 b;
+    int32 c;
+    int32 arr[3];
+    b meindalo a + 1;          // W a read before any value
+    b meindalo a + 2;          // (warned once per variable)
+    c meindalo c + 1;          // W c is read on the right before this assignment
+    c meindalo c + p + g;      // ok now; params and globals are always fine
+    arr[0] meindalo arr[1];    // arrays are not tracked
+    wapis b + c;
+khatam
+
+int32 main()
+shuro
+    wapis f(1);
+khatam

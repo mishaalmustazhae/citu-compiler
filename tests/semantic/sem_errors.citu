@@ -43,7 +43,7 @@ shuro
     p.z meindalo 1;                // E no such field
     i.x meindalo 2;                // E . on a non-struct
     small[1] meindalo 3;           // E index on a non-array
-    arr[f] meindalo 4;             // E float index
+    arr[f] meindalo 4;             // E float index (and W: f has no value yet)
     main meindalo 5;               // E function used as variable
     zz();                          // E call to undeclared function
     i();                           // E calling a variable
