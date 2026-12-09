@@ -22,6 +22,19 @@ $(BIN)/opt1: src/opt1/opt1.c src/common/citu.h | $(BIN)
 $(BIN):
 	mkdir -p $(BIN)
 
+# compile one program through every built module:  make run FILE=prog.citu
+FILE ?= examples/ex1_sum.citu
+run: all
+	./$(BIN)/lexer $(FILE) out
+	@echo "outputs in out/"
+
+help:
+	@echo "make               build every module into bin/"
+	@echo "make run FILE=x    compile x.citu through the pipeline, outputs in out/"
+	@echo "make examples      compile all examples into examples/output/"
+	@echo "make test          run the regression tests"
+	@echo "make clean         remove bin/, out/ and examples/output/"
+
 # compile every example; the lexer triggers the parser on its own
 examples: all
 	@for f in examples/*.citu; do ./$(BIN)/lexer $$f examples/output; echo; done
@@ -33,4 +46,4 @@ test: all
 clean:
 	rm -rf $(BIN) out examples/output
 
-.PHONY: all examples test clean
+.PHONY: all run help examples test clean

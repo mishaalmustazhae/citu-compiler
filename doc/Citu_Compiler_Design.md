@@ -257,6 +257,8 @@ The lexer reads characters and groups them into tokens using the **longest match
 - a malformed number: digits immediately followed by letters, e.g. `9abc`
 - an identifier longer than 31 characters
 - a `/*` comment that is never closed (one error, at the position where it opens)
+- a non-ASCII character, such as an Urdu letter typed by accident (one error for the whole multi-byte character)
+- an invisible control character, named by its code, e.g. `'\x07'`
 
 ```
 Lexical error (line 3, col 1): malformed number '9abc'
@@ -539,6 +541,7 @@ Syntax error (line 8, col 21): expected a value (a name, a number or '(') but fo
 | 16 | Wider integer stored into a narrower one (e.g. int32 into int16), or a literal that doesn't fit (e.g. 70000 into int16) | warning |
 | 17 | Variable declared but never used; `main` taking parameters | warning |
 | 18 | Unreachable statement: the first statement right after a `wapis` or `nikal` in the same list | warning |
+| 19 | A local scalar variable read before anything is assigned to it, in source order (once per variable; parameters, globals, arrays and structs are not checked) | warning |
 
 **Return paths (rule 14).** A statement list returns if any statement in it returns. A statement returns when it is:
 - a `wapis`
@@ -602,7 +605,7 @@ A `jabtak` never counts, because its condition may be false the first time. Exam
 | Pass | What it does | Example |
 |---|---|---|
 | Constant folding | `ADD`/`SUB` of two literals becomes `ASSIGN`. A conditional jump between two literals becomes `GOTO` (always true) or is deleted (always false). | `IFNE 1 1 L4` (from `jabtak (1 = 1)`) is deleted |
-| Algebraic simplification | `x + 0`, `0 + x` and `x - 0` become `x`; `x - x` becomes `0` | `r = r - r` becomes `r = 0` |
+| Algebraic simplification | `x + 0`, `0 + x` and `x - 0` become `x`; `x - x` becomes `0`. A variable compared with itself is decided too: `x = x`, `x <= x`, `x >= x` always jump; `x != x`, `x < x`, `x > x` never do | `r = r - r` becomes `r = 0`; `jabtak (a > a)` disappears |
 | Constant / copy propagation | Inside one basic block, after `x = v` a later read of `x` uses `v`, until `x` or `v` is written again. Array and struct names are never replaced, only scalar operands. | `i = 1; a[i+1] = 7` becomes `a[2] = 7` |
 | Local CSE | Inside one block, a repeated `ADD`, `SUB`, `INDEX` or `FIELD` reuses the earlier result (`a + b` also matches `b + a`). The fact is forgotten when an operand or the holder is written, when the array or struct is stored into, at a `CALL`, and at every block boundary. | `u = a + b; v = b + a` becomes `v = u` |
 | Store-to-load forwarding | After `p.x = v` a read of `p.x` in the same block is `v`. After `a[i] = v`, a read of `a[i]` with the same `i` is `v`. | ex3: the loop compares `t4` instead of reloading `p.x` |
@@ -821,7 +824,7 @@ Operands are temporaries (`t1`), labels (`L1`), literals (`10`, `2.5`), variable
 7→ASSIGN→t2→-→total
 ```
 
-`.ptac` shows the same notes as `; line N: …` lines.
+`.ptac` shows the same notes as `; line N: …` lines. When several statements share one source line, the note is written only once.
 
 | OP | Meaning |
 |---|---|
@@ -992,7 +995,17 @@ After Phases 1–5 were submitted, the earlier phases were improved in five comm
 | `9ea8518` | 11:36 | lexer | `/* … */` block comments (may span lines; an unclosed one is one error); every lexical error shows the source line with a `^` under the column |
 | `e869c4d` | 13:37 | parser | error recovery: one run reports every syntax error (missing `;` repaired by insertion, otherwise panic mode that skips whole `shuro … khatam` blocks); clearer messages such as `missing ';' after line 5` |
 | `17a0673` | 15:36 | semantic | "does not return a value on every path" error, unreachable-statement warning after `wapis`/`nikal`, diagnostics sorted by line |
-| this commit | ~17:40 | ICG + docs | `# line N: <source>` notes in `.tac`/`.ptac`; this section |
+| `d881c4f` | 17:37 | ICG + docs | `# line N: <source>` notes in `.tac`/`.ptac`; this section |
+
+Further small changes on 9 December 2026:
+
+| Commit | Time | Phase improved | What changed |
+|---|---|---|---|
+| `04cb8f3` | 14:06 | optimizer 1 | comparisons of a variable with itself are decided at compile time |
+| `b32a36b` | 14:06 | ICG | a source-line note is written once when several statements share a line |
+| `036c37f` | 14:07 | semantic | warning when a local variable is read before it is given a value |
+| `2f2aebc` | 14:07 | lexer | one clear error per non-ASCII or control character; CRLF test |
+| this commit | 14:08 | build + docs | `make run FILE=…`, `make help`; this table |
 
 # 6. Git Repository
 
@@ -1047,5 +1060,7 @@ citu-compiler/
 make                                  # builds bin/lexer, bin/parser, bin/semantic, bin/icg, bin/opt1
 ./bin/lexer examples/ex1_sum.citu out # lexer -> parser -> semantic -> icg -> opt1, each starting the next
 make examples                         # runs every example into examples/output/
-make test                             # optimizer regression tests
+make test                             # regression tests for every phase
+make run FILE=prog.citu               # one program, outputs in out/
+make help                             # list the targets
 ```

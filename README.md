@@ -55,7 +55,8 @@ The earlier phases keep improving: full-suite `make test`, lexer block comments 
 
 ```
 make                                   # bin/lexer, bin/parser, bin/semantic, bin/icg, bin/opt1
-make test                              # optimizer regression tests
+make test                              # regression tests for every phase
+make run FILE=prog.citu                # one program through the pipeline, outputs in out/
 ./bin/lexer examples/ex1_sum.citu out  # .citu -> lexer -> .tok -> parser -> .tree -> semantic -> .sym + .atree -> icg -> .tac -> opt1 -> .otac
 make examples                          # all examples -> examples/output/
 ```
