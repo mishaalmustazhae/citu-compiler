@@ -401,6 +401,7 @@ static void load_source(const char *atree_path)
 static void mark_line(int line)
 {
     if (!src_lines || line < 1 || line > nsrc_lines || nmarks == 4096) return;
+    if (nmarks && marks[nmarks - 1].line == line) return;     /* same source line: one note is enough */
     if (nmarks && marks[nmarks - 1].quad == nquads) marks[nmarks - 1].line = line;   /* nothing emitted since: replace */
     else { marks[nmarks].quad = nquads; marks[nmarks].line = line; nmarks++; }
 }
