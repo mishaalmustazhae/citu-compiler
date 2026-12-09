@@ -1,0 +1,16 @@
+// opt1 test: a variable compared with itself is decided at compile time
+int32 f(int32 a)
+shuro
+    int32 n;
+    n meindalo 0;
+    agar (a = a) shuro n meindalo n + 1; khatam     // always true: test removed
+    agar (a < a) shuro n meindalo n + 10; khatam    // always false: body removed
+    jabtak (a > a) shuro n meindalo 99; khatam      // never runs: loop removed
+    agar (a < n) shuro n meindalo a; khatam         // different names: kept
+    wapis n;
+khatam
+
+int32 main()
+shuro
+    wapis f(5);
+khatam

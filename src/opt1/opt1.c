@@ -270,7 +270,18 @@ static int pass_algebra(int fs, int fe)
     int changed = 0;
     for (int i = fs + 1; i < fe; i++) {
         Quad *x = &q[i];
-        if (x->dead || !(is(x, "ADD") || is(x, "SUB"))) continue;
+        if (x->dead) continue;
+        /* a variable compared with itself: x = x, x <= x, x >= x are always
+           true (-> GOTO); x != x, x < x, x > x are always false (deleted) */
+        if (is_cond(x) && is_name(x->a1) && strcmp(x->a1, x->a2) == 0) {
+            if (is(x, "IFEQ") || is(x, "IFLE") || is(x, "IFGE")) {
+                snprintf(x->op, sizeof x->op, "GOTO");
+                strcpy(x->a1, "-"); strcpy(x->a2, "-");
+            } else x->dead = 1;
+            simplified++; changed = 1;
+            continue;
+        }
+        if (!(is(x, "ADD") || is(x, "SUB"))) continue;
         int z1 = is_lit(x->a1) && atof(x->a1) == 0.0;
         int z2 = is_lit(x->a2) && atof(x->a2) == 0.0;
         char keep[48];

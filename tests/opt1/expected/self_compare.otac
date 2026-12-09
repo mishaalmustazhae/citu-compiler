@@ -1,0 +1,13 @@
+0	FUNC	f	1	-
+1	ASSIGN	0	-	n
+2	ASSIGN	1	-	n
+3	IFGE	a	1	L5
+4	ASSIGN	a	-	n
+5	LABEL	-	-	L5
+6	RET	n	-	-
+7	ENDFUNC	f	-	-
+8	FUNC	main	0	-
+9	PARAM	5	-	-
+10	CALL	f	1	t3
+11	RET	t3	-	-
+12	ENDFUNC	main	-	-
