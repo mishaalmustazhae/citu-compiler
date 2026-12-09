@@ -146,8 +146,21 @@ static void tokenize(const char *src)
         case '=': s = T_EQ;    break;      /* comparison only; assignment is meindalo */
         }
         p++;
-        if (s == NUM_T) lex_error("unexpected character", start, 1, line, col);
-        else            add_token(s, start, 1, line, col);
+        if (s != NUM_T) { add_token(s, start, 1, line, col); continue; }
+
+        unsigned char c = (unsigned char)*start;
+        if (c >= 0x80) {
+            /* non-ASCII (e.g. an Urdu letter in UTF-8): one error for the whole
+               multi-byte character, not one per byte */
+            while (((unsigned char)*p & 0xC0) == 0x80) p++;
+            lex_error("non-ASCII character (Citu source must be plain ASCII)", start, (int)(p - start), line, col);
+        } else if (c < 0x20 || c == 0x7F) {
+            /* invisible control character: name it by its code */
+            char shown[16];
+            snprintf(shown, sizeof shown, "\\x%02X", c);
+            lex_error("invisible control character", shown, (int)strlen(shown), line, col);
+        } else
+            lex_error("unexpected character", start, 1, line, col);
     }
 }
 
