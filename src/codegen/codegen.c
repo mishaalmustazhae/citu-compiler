@@ -325,6 +325,22 @@ static void gen_quad(const Quad *x)
         emit("%s rax, rcx", !strcmp(x->op, "ADD") ? "add" : "sub");
         store(x->r);
     }
+    else if (!strcmp(x->op, "INDEX") || !strcmp(x->op, "STIDX")) {
+        /* INDEX a i r : r = a[i]        STIDX v i a : a[i] = v */
+        int load_op = !strcmp(x->op, "INDEX");
+        const char *arr = load_op ? x->a1 : x->r;
+        SymRec *s = find_var(arr);
+        if (!s) { cg_error("unknown array '%s'", arr); return; }
+        char base[64], t[48], elem[96];
+        sym_addr(s, base, sizeof base);
+        base_type(s->type, t, sizeof t);
+        if (!load_op) load("rax", x->a1);            /* value first, then the index */
+        load("rcx", x->a2);
+        emit("lea rdx, [%s]", base);
+        snprintf(elem, sizeof elem, "rdx+rcx*%d", type_bytes(t));
+        if (load_op) { load_sized("rax", t, elem); store(x->r); }
+        else store_sized(t, elem);
+    }
     else if (!strcmp(x->op, "LABEL")) fprintf(out, ".%s:\n", x->r);     /* labels are unique in the program */
     else if (!strcmp(x->op, "GOTO"))  emit("jmp .%s", x->r);
     else if (x->op[0] == 'I' && x->op[1] == 'F') {                        /* IFxx a b L */
