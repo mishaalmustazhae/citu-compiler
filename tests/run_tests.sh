@@ -4,6 +4,7 @@
 #   tests/parser/X.citu    -> compares ACCEPTED, or the syntax error lines
 #   tests/semantic/X.citu  -> compares the diagnostics written into X.sym
 #   tests/opt1/X.citu and examples/ex*.citu -> compares the quads of X.otac
+#   tests/link/expected/X.err               -> linker errors for bad object lists
 #   tests/opt2/X.asm                         -> compares the lines of X.oasm
 #   tests/run/X.citu and examples/ex*.citu  -> runs the compiled program and
 #                                              compares its exit code
@@ -62,6 +63,18 @@ for src in tests/opt2/*.asm; do
     ./bin/opt2 "$out/o2/$n.asm" > /dev/null 2>&1
     grep -v '^;' "$out/o2/$n.oasm" > "$out/$n.oasm"
     check opt2 "$n" "$out/$n.oasm"
+done
+
+# link: the linker must reject a bad set of objects, naming the problem.
+# The objects come from compiling examples/ex1_sum through the pipeline.
+run examples/ex1_sum.citu
+o="$out/w/ex1_sum.o"
+printf 'OBJ\truntime/citurt.o\truntime\n' > "$out/missing_main.objs"                  # no program: f_main undefined
+printf 'OBJ\t%s\tprogram\nOBJ\t%s\tprogram\nOBJ\truntime/citurt.o\truntime\n' "$o" "$o" > "$out/duplicate.objs"
+printf 'OBJ\t%s/w/nothere.o\tprogram\n' "$out" > "$out/missing_file.objs"
+for n in missing_main duplicate missing_file; do
+    ./bin/link "$out/$n.objs" 2> "$out/$n.err" > /dev/null
+    check link "$n" "$out/$n.err"
 done
 
 # run: compile through the pipeline to prog.o, link it with the Citu runtime, run it and

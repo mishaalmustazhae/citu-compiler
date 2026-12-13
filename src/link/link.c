@@ -1,0 +1,135 @@
+/*
+ * link.c - Module 9: linker
+ *
+ * Usage:   link <prog.objs>
+ * Reads:   prog.objs    object manifest written by assemble
+ *                       (OBJ <path> <role> rows: the program and the runtime)
+ *
+ * Before anything is linked, every object's symbols are read (with nm) into
+ * one global symbol table, and the linker checks that
+ *   - every symbol some object uses is defined by some object, and
+ *   - no global symbol is defined by two objects.
+ * Either problem is reported by name and stops the build.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "../common/citu.h"
+
+/* ======================= 1. OBJECT MANIFEST ======================= */
+
+typedef struct { char path[600]; char role[16]; } Obj;
+static Obj objs[32];
+static int nobjs;
+
+static const char *base(const char *path)
+{
+    const char *b = strrchr(path, '/');
+    return b ? b + 1 : path;
+}
+
+static int read_objs(const char *path)
+{
+    FILE *in = fopen(path, "r");
+    if (!in) { perror(path); return 0; }
+    char buf[1024];
+    while (fgets(buf, sizeof buf, in)) {
+        if (buf[0] == '#' || buf[0] == '\n') continue;
+        buf[strcspn(buf, "\r\n")] = '\0';
+        char *f[4]; int n = 0;
+        for (char *p = strtok(buf, "\t"); p && n < 4; p = strtok(NULL, "\t")) f[n++] = p;
+        if (n != 3 || strcmp(f[0], "OBJ")) { fprintf(stderr, "%s: malformed line\n", path); fclose(in); return 0; }
+        if (nobjs == 32) { fprintf(stderr, "%s: too many objects\n", path); fclose(in); return 0; }
+        snprintf(objs[nobjs].path, sizeof objs[nobjs].path, "%s", f[1]);
+        snprintf(objs[nobjs].role, sizeof objs[nobjs].role, "%s", f[2]);
+        nobjs++;
+    }
+    fclose(in);
+    return 1;
+}
+
+/* ======================= 2. GLOBAL SYMBOL TABLE ======================= */
+
+typedef struct {
+    char name[128];
+    int  defined_in;          /* object index, or -1 if only referenced  */
+    int  defs;                /* how many objects define it              */
+    int  used_by;             /* an object that references it, or -1     */
+    char type;                /* nm type letter of the definition (T, B) */
+} GSym;
+
+static GSym gs[1024];
+static int  ngs;
+
+static GSym *gsym(const char *name)
+{
+    for (int i = 0; i < ngs; i++) if (!strcmp(gs[i].name, name)) return &gs[i];
+    if (ngs == 1024) return NULL;
+    GSym *s = &gs[ngs++];
+    snprintf(s->name, sizeof s->name, "%.127s", name);
+    s->defined_in = -1; s->defs = 0; s->used_by = -1; s->type = '?';
+    return s;
+}
+
+/* read one object's symbols: "ADDR T name" (defined) or "  U name" (used).
+   Only global symbols (upper-case letters) take part in linking; local ones
+   such as the .L labels stay inside their object. */
+static int scan_object(int k)
+{
+    if (strchr(objs[k].path, '\'')) { fprintf(stderr, "[link] unsupported character in path %s\n", objs[k].path); return 0; }
+    char cmd[800];
+    snprintf(cmd, sizeof cmd, "nm '%s'", objs[k].path);
+    FILE *p = popen(cmd, "r");
+    if (!p) { perror("nm"); return 0; }
+    char line[512];
+    while (fgets(line, sizeof line, p)) {
+        char a[64], b[64], c[256];
+        int n = sscanf(line, "%63s %63s %255s", a, b, c);
+        char type; const char *name;
+        if (n == 2) { type = a[0]; name = b; }          /* "U name"       */
+        else if (n == 3) { type = b[0]; name = c; }     /* "addr T name"  */
+        else continue;
+        if (type < 'A' || type > 'Z') continue;         /* local symbol   */
+        GSym *s = gsym(name);
+        if (!s) { fprintf(stderr, "[link] too many symbols\n"); pclose(p); return 0; }
+        if (type == 'U') { if (s->used_by < 0) s->used_by = k; }
+        else { s->defs++; if (s->defined_in < 0) { s->defined_in = k; s->type = type; } }
+    }
+    return pclose(p) == 0;
+}
+
+/* ======================= main ======================= */
+
+int main(int argc, char **argv)
+{
+    if (argc < 2) { fprintf(stderr, "usage: %s <prog.objs>\n", argv[0]); return 2; }
+    const char *manifest = argv[1];
+    if (!read_objs(manifest)) return 1;
+
+    for (int k = 0; k < nobjs; k++) {
+        if (access(objs[k].path, R_OK) != 0) {
+            fprintf(stderr, "[link] error: object %s (%s) does not exist\n", base(objs[k].path), objs[k].role);
+            return 1;
+        }
+        if (!scan_object(k)) { fprintf(stderr, "[link] error: cannot read symbols of %s\n", base(objs[k].path)); return 1; }
+    }
+
+    int unresolved = 0, duplicate = 0;
+    for (int i = 0; i < ngs; i++) {
+        GSym *s = &gs[i];
+        if (s->defs == 0) {
+            fprintf(stderr, "[link] error: '%s' is used by %s but defined by no object\n",
+                    s->name, base(objs[s->used_by].path));
+            unresolved++;
+        } else if (s->defs > 1) {
+            fprintf(stderr, "[link] error: '%s' is defined by more than one object\n", s->name);
+            duplicate++;
+        }
+    }
+    if (unresolved || duplicate) {
+        fprintf(stderr, "[link] stopping: %d unresolved, %d defined twice\n", unresolved, duplicate);
+        return 1;
+    }
+    printf("[link] %s: %d objects, %d global symbols, 0 unresolved\n", manifest, nobjs, ngs);
+    return 0;
+}

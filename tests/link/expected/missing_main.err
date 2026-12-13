@@ -1,0 +1,2 @@
+[link] error: 'f_main' is used by citurt.o but defined by no object
+[link] stopping: 1 unresolved, 0 defined twice
