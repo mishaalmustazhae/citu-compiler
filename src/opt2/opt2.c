@@ -24,7 +24,7 @@ typedef struct {
 
 static Line *ln;
 static int   nln, nin;       /* lines kept / instruction lines read        */
-static int   n_jumpnext, n_movself, n_addzero;
+static int   n_jumpnext, n_movself, n_addzero, n_storeload, n_imm;
 
 /* "    mov rax, rax" -> "mov rax, rax" (no leading/trailing blanks) */
 static const char *body(const Line *l)
@@ -108,13 +108,78 @@ static int rule_add_zero(int i)
     return 1;
 }
 
+/* mov [rbp-N], rax  directly followed by  mov rax, [rbp-N]  -> rax already
+   holds that value, so the load is deleted. Only full 64-bit moves (temporary
+   slots): a sized store followed by a widening load (mov dword .., eax then
+   movsxd rax, ..) is not the same value in general and is left alone. A label
+   in between stops it, since another jump could arrive there. */
+static int rule_store_load(int i)
+{
+    char slot[64], slot2[64];
+    if (sscanf(body(&ln[i]), "mov [%63[^]]], rax", slot) != 1) return 0;
+    int n = next_line(i);
+    if (n < 0 || !is_instr(&ln[n])) return 0;
+    if (sscanf(body(&ln[n]), "mov rax, [%63[^]]]", slot2) != 1 || strcmp(slot, slot2)) return 0;
+    ln[n].dead = 1; n_storeload++;
+    return 1;
+}
+
+/* does register rcx (or ecx/cx/cl) appear in this instruction text? */
+static int mentions_rcx(const char *b)
+{
+    return strstr(b, "rcx") || strstr(b, "ecx") || strstr(b, " cx") || strstr(b, ",cx") ||
+           strstr(b, " cl") || strstr(b, ",cl");
+}
+
+/* Is rcx dead after line i, i.e. never read before it is written again?
+   The code generator loads every operand afresh for each TAC quad, so rcx
+   never carries a value across a label, jump or return. A call keeps it
+   (rcx may be an argument), and anything we don't understand keeps it. */
+static int rcx_dead_after(int i)
+{
+    for (int j = next_line(i); j >= 0; j = next_line(j)) {
+        const char *b = body(&ln[j]);
+        if (!is_instr(&ln[j])) return 1;                         /* a label */
+        if (b[0] == 'j' || !strncmp(b, "leave", 5) || !strncmp(b, "ret", 3)) return 1;
+        if (!strncmp(b, "call", 4)) return 0;
+        char op[16], dst[32], src[64];
+        if (sscanf(b, "%15s %31[^,], %63[^\n]", op, dst, src) == 3 &&
+            (!strcmp(dst, "rcx") || !strcmp(dst, "ecx")) && !strncmp(op, "mov", 3) && !mentions_rcx(src))
+            return 1;                                            /* written before any read */
+        if (mentions_rcx(b)) return 0;                           /* read */
+    }
+    return 1;
+}
+
+/* mov rcx, IMM  followed by  add/sub/cmp rax, rcx  ->  add/sub/cmp rax, IMM
+   (when IMM fits in a signed 32-bit immediate and rcx is dead afterwards) */
+static int rule_immediate(int i)
+{
+    char imm[32];
+    if (sscanf(body(&ln[i]), "mov rcx, %31s", imm) != 1) return 0;
+    char *end;
+    long long v = strtoll(imm, &end, 10);
+    if (*end || v < -2147483648LL || v > 2147483647LL) return 0;
+    int n = next_line(i);
+    if (n < 0 || !is_instr(&ln[n])) return 0;
+    char op[8];
+    const char *b = body(&ln[n]);
+    if (sscanf(b, "%7s rax, rcx", op) != 1 || strcmp(b + strlen(op), " rax, rcx")) return 0;
+    if (strcmp(op, "add") && strcmp(op, "sub") && strcmp(op, "cmp")) return 0;
+    if (!rcx_dead_after(n)) return 0;
+    snprintf(ln[n].text, MAXLINE, "    %s rax, %s", op, imm);
+    ln[i].dead = 1; n_imm++;
+    return 1;
+}
+
 static void optimize(void)
 {
     for (int round = 0; round < 50; round++) {
         int changed = 0;
         for (int i = 0; i < nln; i++) {
             if (!is_instr(&ln[i])) continue;
-            changed |= rule_jump_to_next(i) || rule_mov_self(i) || rule_add_zero(i);
+            changed |= rule_jump_to_next(i) || rule_mov_self(i) || rule_add_zero(i) ||
+                       rule_store_load(i) || rule_immediate(i);
         }
         if (!changed) break;
     }
@@ -134,7 +199,7 @@ int main(int argc, char **argv)
 
     FILE *o = fopen(p_oasm, "w");
     if (!o) { perror(p_oasm); return 1; }
-    fprintf(o, "; CITU-ASM v1 input=%s optimized=jumpnext,movself,addzero\n", note);
+    fprintf(o, "; CITU-ASM v1 input=%s optimized=jumpnext,movself,addzero,storeload,immediate\n", note);
     int kept = 0;
     for (int i = 0; i < nln; i++) {
         if (ln[i].dead) continue;
@@ -144,8 +209,9 @@ int main(int argc, char **argv)
     fprintf(o, "; END lines=%d removed=%d\n", kept, nin - kept);
     fclose(o);
 
-    printf("[opt2] %s -> %s (%d -> %d instructions: %d jumps to next line, %d mov to itself, %d add/sub 0)\n",
-           in, p_oasm, nin, kept, n_jumpnext, n_movself, n_addzero);
+    printf("[opt2] %s -> %s (%d -> %d instructions: %d jumps to next line, %d mov to itself, %d add/sub 0, "
+           "%d store-load, %d immediates)\n",
+           in, p_oasm, nin, kept, n_jumpnext, n_movself, n_addzero, n_storeload, n_imm);
     fflush(stdout);
     return run_next_module(argv[0], "assemble", p_oasm);
 }
