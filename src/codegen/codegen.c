@@ -266,7 +266,7 @@ static void store(const char *dst)
 
 /* ======================= 4. FUNCTIONS ======================= */
 
-static const char *ARG_REG[] = { "rdi", "rsi", "rdx", "rcx", "r8", "r9" };
+static const char *ARG_REG[] = { "rdi", "rsi", "rdx", "rcx", "r8", "r9" };   /* System V order */
 
 static FuncRec *func_rec(const char *name)
 {
@@ -294,8 +294,30 @@ static void count_temps(int from, int to)
     }
 }
 
+/* PARAM operands waiting for the next CALL */
+static char pending[16][48];
+static int  npending;
+
 static void gen_quad(const Quad *x)
 {
+    if (!strcmp(x->op, "PARAM")) {
+        if (npending == 6) { cg_error("call with more than 6 arguments in %s (only register arguments are supported)", cur_func); return; }
+        snprintf(pending[npending++], 48, "%s", x->a1);
+        return;
+    }
+    if (!strcmp(x->op, "CALL")) {                    /* CALL f n r */
+        /* each argument goes through rax into its register, so loading one
+           argument can never overwrite a register already filled */
+        for (int i = 0; i < npending; i++) {
+            load("rax", pending[i]);
+            emit("mov %s, rax", ARG_REG[i]);
+        }
+        npending = 0;
+        emit("call f_%s", x->a1);
+        if (strcmp(x->r, "-")) store(x->r);          /* the result comes back in rax */
+        return;
+    }
+
     if (!strcmp(x->op, "ASSIGN")) { load("rax", x->a1); store(x->r); }
     else if (!strcmp(x->op, "ADD") || !strcmp(x->op, "SUB")) {      /* r = a1 +/- a2 */
         load("rax", x->a1);
