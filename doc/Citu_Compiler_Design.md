@@ -35,7 +35,7 @@ If a module finds an error, it writes what it can, prints the error, exits with 
 | 3 | Semantic analysis | `bin/semantic` | `prog.tree` | `prog.sym`, `prog.atree` | icg | Phase 3, done |
 | 4 | Code generation 1 (intermediate) | `bin/icg` | `prog.atree`, `prog.sym` | `prog.tac`, `prog.ptac` | opt1 (or codegen) | Phase 4, done |
 | 5 | Optimizer 1 (machine-independent) | `bin/opt1` | `prog.tac` | `prog.otac`, `prog.potac`, `prog.optlog` | codegen | Phase 5, done |
-| 6 | Code generation 2 (target) | `bin/codegen` | `prog.otac` (or `prog.tac`), `prog.sym` | `prog.asm` | opt2 | planned |
+| 6 | Code generation 2 (target) | `bin/codegen` | `prog.otac` (or `prog.tac`), `prog.sym` | `prog.asm` | opt2 (or assemble) | done |
 | 7 | Optimizer 2 (peephole) | `bin/opt2` | `prog.asm` | `prog.oasm` | assemble | planned |
 | 8 | Create executable | `bin/assemble` | `prog.oasm` | `prog.o` | link | planned |
 | 9 | Linker | `bin/link` | `prog.o` + `citurt.o` | `prog` (executable), `prog.map` | n/a | planned |
@@ -619,16 +619,70 @@ A `jabtak` never counts, because its condition may be false the first time. Exam
 
 **Results on the examples:** ex1 20 → 17 quads, ex2 38 → 33, ex3 39 → 28.
 
-**Tests.** `make test` runs `tests/run_tests.sh`. Each program in `tests/opt1/` and each example goes through the whole pipeline, and its `.otac` is compared quad by quad with `tests/opt1/expected/`. The suite covers folding, algebra, propagation into indexes, CSE and every case where it must not reuse a value, dead stores (including a global and a loop-carried variable that must survive), and nested `nikal`. Every expected file was checked by hand against its source program.
+**Tests.** `make test` runs `tests/run_tests.sh`. Each program in `tests/opt1/` and each example goes through the whole pipeline, and its `.otac` is compared quad by quad with `tests/opt1/expected/`. The suite covers folding, algebra, propagation into indexes, CSE and every case where it must not reuse a value, dead stores (including a global and a loop-carried variable that must survive), and nested `nikal`. Every expected file was checked by hand against its source program. The `run` suite (`tests/run/` and the examples) compiles each program to assembly, assembles and links it, runs it, and compares its exit code (the value `main` returns, mod 256) with an expected value worked out by hand.
 
-## 3.7 Code generation 2, Optimizer 2, Linker (designed, Modules 6–9)
+## 3.7 Code generation 2 (implemented, Module 6)
+
+The code generator turns each quad into x86-64 instructions in NASM syntax, for Linux and the System V calling convention. It keeps the code simple and predictable: every operand lives in memory, and each quad loads its operands into registers, computes, and stores the result straight back.
+
+| Structure | Definition | Purpose |
+|---|---|---|
+| Quad list | `Quad { char op[12], a1[48], a2[48], r[48]; }`, read from `.otac` (or `.tac`) | The input code. |
+| Symbol records | `SymRec { id, name, kind, type, scope, offset, size }`, `ScopeRec { id, parent, kind, owner }`, `FuncRec { name, ret, nparams, framesize }`, `FieldRec { strct, name, type, offset }`, all from `.sym` | Addresses, sizes and types of every operand. |
+| Temporary slots | `char temp_name[512][16]` per function | Each temporary used in the function gets one 8-byte stack slot. |
+| Pending arguments | `char pending[16][48]` | `PARAM` operands waiting for the next `CALL`. |
+
+**Stack frame** of a function (`rbp`-based):
+
+```
+[rbp - L, rbp)              parameters and locals at their .sym offsets
+                            (L = FRAMESIZE rounded up to 8)
+[rbp - L - 8k, rbp - L)     one 8-byte slot per temporary
+rsp = rbp - total           total = L + 8k rounded up to 16 (keeps calls aligned)
+```
+
+A variable at `.sym` offset `o` is at `[rbp - (L - o)]`; array elements and struct fields count up from there. Globals are labels `g_<name>` in `.bss` (or `g_<name>_<id>` for a shared name), reached as `[rel g_<name>]`.
+
+**Operands.** These are:
+- literals (immediates)
+- temporaries (`[rbp-…]` slots)
+- `name@id` (that symbol)
+- plain names (a variable of the current function first, then a global)
+
+**Registers.** `rax` holds the first operand and the result, `rcx` the second operand or an index, and `rdx` an array's base address. Every load widens to 64 bits by type and every store narrows, so one signed 64-bit compare is right for all types:
+
+| Type | Load | Store |
+|---|---|---|
+| `int32` | `movsxd rax, dword [..]` | `mov dword [..], eax` |
+| `uint32` | `mov eax, dword [..]` | `mov dword [..], eax` |
+| `int16` | `movsx rax, word [..]` | `mov word [..], ax` |
+| `uint16` | `movzx eax, word [..]` | `mov word [..], ax` |
+| `char` | `movzx eax, byte [..]` | `mov byte [..], al` |
+
+**Translation**
+
+| TAC | x86-64 |
+|---|---|
+| `ASSIGN a - r` | load a → rax; store rax → r |
+| `ADD/SUB a b r` | load a → rax, b → rcx; `add/sub rax, rcx`; store |
+| `INDEX a i r` / `STIDX v i a` | index → rcx; `lea rdx, [a]`; sized load/store at `[rdx+rcx*size]` |
+| `FIELD p x r` / `STFLD v x p` | sized load/store at the address of p + x's offset |
+| `IFxx a b L` | load a, b; `cmp rax, rcx`; `jl/jg/je/jge/jle/jne .L` |
+| `GOTO L` / `LABEL L` | `jmp .L` / `.L:` |
+| `PARAM a` … `CALL f n r` | each argument via rax into rdi, rsi, rdx, rcx, r8, r9; `call f_f`; store rax → r |
+| `RET a` | load a → rax; `jmp .ret_<f>` |
+| `FUNC` / `ENDFUNC` | `f_<name>:` with `push rbp; mov rbp, rsp; sub rsp, total` and the register arguments spilled to their slots / `.ret_<f>: leave; ret` |
+
+**Not supported** (reported as a code generation error):
+- arithmetic on `float` values
+- functions with more than 6 parameters (only register arguments are used)
+
+## 3.8 Optimizer 2, Create executable, Linker (designed, Modules 7–9)
 
 | Module | Structure | Purpose |
 |---|---|---|
-| Code generation 2 | Frame layout per function (from `.sym` offsets); register descriptor `reg → variable`; address descriptor `variable → {reg, memory}` | Turns each quad into x86-64 instructions and decides when to load or store. |
-| Code generation 2 | `AsmLine { char label[32]; char op[8]; char a[48], b[48]; char comment[64]; }` list | Assembly kept as a list, then written out. |
-| Optimizer 2 | sliding window of 2–3 `AsmLine`s | Peephole rules: drop `mov` to itself, a store followed by a load of the same location, a jump to the next line, `add x, 0`. |
-| Linker | global symbol table `{ name, object, section, offset, defined }`; relocation list `{ object, offset, symbol, kind }` | Merges sections, resolves `call` targets across objects and fills in addresses. |
+| Optimizer 2 | sliding window of 2–3 assembly lines | Peephole rules: drop `mov` to itself, a store followed by a load of the same location, a jump to the next line, `add x, 0`. |
+| Linker | global symbol table `{ name, object, section, offset, defined }` | Checks that every symbol is defined exactly once, then links. |
 
 # 4. Intermediate File Formats
 
@@ -946,24 +1000,44 @@ SUMMARY→main→27→19→3
 | `LOG` | function, round (from 1), pass name, number of changes that pass made in that round. Rows with 0 changes are not written. |
 | `SUMMARY` | function, quads before and after (including `FUNC`/`ENDFUNC`), rounds run. The last round is the one that changed nothing. |
 
-## 4.7 Code generation 2 output: `prog.asm` (designed)
+## 4.7 Code generation 2 output: `prog.asm` (implemented)
 
-x86-64 assembly in NASM syntax, for Linux and the System V calling convention. It uses only the instructions the code generator emits (`mov add sub cmp jmp jcc call ret push pop lea`) and keeps every variable in memory between statements, at its `.sym` offset.
+NASM text for x86-64 Linux. The header `; CITU-ASM v1 input=…` and footer `; END lines=N errors=E` are comments, because NASM uses `;` for comments where the other Citu files use `#`. This is the start of the real `ex1_sum.asm`, the function `jama(n)`:
 
 ```
-; CITU-ASM v1 input=out/ex1_sum.otac
+default rel
 section .text
-global jama
-jama:
+
+global f_jama
+f_jama:
     push rbp
-    mov  rbp, rsp
-    sub  rsp, 16
-    mov  dword [rbp-8], 1        ; i = 1
-...
-; END lines=58
+    mov rbp, rsp
+    sub rsp, 32
+    mov rax, rdi                     ; n arrives in rdi
+    mov dword [rbp-16], eax          ; n's slot
+    mov rax, 1
+    mov dword [rbp-12], eax          ; i = 1
+    mov rax, 0
+    mov dword [rbp-8], eax           ; total = 0
+.L1:
+    movsxd rax, dword [rbp-16]
+    mov rcx, 1
+    add rax, rcx
+    mov [rbp-24], rax                ; t1 = n + 1
+    movsxd rax, dword [rbp-12]
+    mov rcx, [rbp-24]
+    cmp rax, rcx
+    jge .L2                          ; leave the loop when i >= t1
+    ...
+.L2:
+    movsxd rax, dword [rbp-8]
+    jmp .ret_jama                    ; wapis total
+.ret_jama:
+    leave
+    ret
 ```
 
-`;` takes the place of `#` as the comment character, because NASM uses `;`.
+(The `; …` notes are added here for reading; the generated file has none.)
 
 ## 4.8 Optimizer 2 output: `prog.oasm` (designed)
 
