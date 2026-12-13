@@ -341,6 +341,22 @@ static void gen_quad(const Quad *x)
         if (load_op) { load_sized("rax", t, elem); store(x->r); }
         else store_sized(t, elem);
     }
+    else if (!strcmp(x->op, "FIELD") || !strcmp(x->op, "STFLD")) {
+        /* FIELD p x r : r = p.x        STFLD v x p : p.x = v */
+        int load_op = !strcmp(x->op, "FIELD");
+        const char *var = load_op ? x->a1 : x->r;
+        SymRec *s = find_var(var);
+        if (!s || strncmp(s->type, "struct ", 7)) { cg_error("'%s' is not a struct variable", var); return; }
+        const FieldRec *f = NULL;
+        for (int i = 0; i < nfields; i++)
+            if (!strcmp(fields[i].strct, s->type + 7) && !strcmp(fields[i].name, x->a2)) f = &fields[i];
+        if (!f) { cg_error("unknown field '%s'", x->a2); return; }
+        char base[64], addr[96];
+        sym_addr(s, base, sizeof base);
+        snprintf(addr, sizeof addr, "%s+%d", base, f->offset);   /* field = variable + offset */
+        if (load_op) { load_sized("rax", f->type, addr); store(x->r); }
+        else { load("rax", x->a1); store_sized(f->type, addr); }
+    }
     else if (!strcmp(x->op, "LABEL")) fprintf(out, ".%s:\n", x->r);     /* labels are unique in the program */
     else if (!strcmp(x->op, "GOTO"))  emit("jmp .%s", x->r);
     else if (x->op[0] == 'I' && x->op[1] == 'F') {                        /* IFxx a b L */
