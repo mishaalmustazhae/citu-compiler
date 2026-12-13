@@ -31,6 +31,17 @@ khatam
 | `shuro` / `khatam` | `{` / `}` (mandatory) |
 | `meindalo` | `=` (assignment) |
 
+## Quick start
+
+```
+make                                     # build all nine modules and the runtime
+make run FILE=examples/ex2_marks.citu    # compile: .citu -> ... -> out/ex2_marks
+./out/ex2_marks; echo $?                 # run it: prints 91, the highest mark
+make test                                # all regression tests
+```
+
+A Citu program's result is its exit status: `main`'s return value, mod 256.
+
 ## Modules
 
 Each module is a separate program. It reads a file, writes a file, then starts the next module.
@@ -45,7 +56,7 @@ Each module is a separate program. It reads a file, writes a file, then starts t
 | 6 | Optimizer 1 | done |
 | 7 | Optimizer 2 | done |
 | 8 | Create executable | done |
-| 9 | Linker | planned |
+| 9 | Linker | done |
 
 ## Since the phase submissions
 

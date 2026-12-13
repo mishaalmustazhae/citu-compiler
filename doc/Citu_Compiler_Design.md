@@ -38,9 +38,9 @@ If a module finds an error, it writes what it can, prints the error, exits with 
 | 6 | Code generation 2 (target) | `bin/codegen` | `prog.otac` (or `prog.tac`), `prog.sym` | `prog.asm` | opt2 (or assemble) | done |
 | 7 | Optimizer 2 (peephole) | `bin/opt2` | `prog.asm` | `prog.oasm` | assemble | done |
 | 8 | Create executable | `bin/assemble` | `prog.oasm` | `prog.o`, `prog.objs` | link | done |
-| 9 | Linker | `bin/link` | `prog.o` + `citurt.o` | `prog` (executable), `prog.map` | n/a | planned |
+| 9 | Linker | `bin/link` | `prog.objs` (`prog.o` + `citurt.o`) | `prog` (executable), `prog.map` | none (last) | done |
 
-The data flow is lexer → parser → semantic → ICG → optimizer 1 → code generator → optimizer 2 → assembler → linker. The course builds the code generator before the optimizers, so optimizer 1 writes exactly the same format it reads (`.otac` has the same format as `.tac`). Until optimizer 1 exists, the ICG starts the code generator directly with `prog.tac`, and later stages work the same way.
+The data flow is lexer → parser → semantic → ICG → optimizer 1 → code generator → optimizer 2 → assembler → linker, and it ends with a program you can run. The course builds the code generator before the optimizers, so optimizer 1 writes exactly the same format it reads (`.otac` has the same format as `.tac`). Until optimizer 1 exists, the ICG starts the code generator directly with `prog.tac`, and later stages work the same way.
 
 The `run_next_module()` helper in `src/common/citu.h` does the hand-over. It looks for the next executable in the same `bin/` folder. If that file exists, it replaces the current process with it (`execl`). If it doesn't exist yet, it prints `next module '<name>' not built yet` and stops cleanly. This is how a new module plugs into the chain without changing the earlier ones.
 
@@ -720,11 +720,25 @@ _start:
 
 So a Citu program's result is its exit status: `./prog; echo $?` prints what `main` returned, mod 256.
 
-## 3.10 Linker (designed, Module 9)
+## 3.10 Linker (implemented, Module 9)
 
-| Module | Structure | Purpose |
+The last module. It checks the program's symbols itself, then uses the system linker `ld` to lay out and join the machine code.
+
+| Structure | Definition | Purpose |
 |---|---|---|
-| Linker | global symbol table `{ name, object, section, offset, defined }` | Checks that every symbol is defined exactly once, then links. |
+| Object list | `Obj { char path[600]; char role[16]; }`, read from `.objs` | The objects to link: the program and the runtime. |
+| Global symbol table | `GSym { char name[128]; int defined_in, defs, used_by; char type; }` | One entry per global symbol: which object defines it, how many objects define it, and one object that uses it. |
+| Local data symbols | `LocalSym { char name[128]; int obj; }` | The program's `g_` globals (local to their object), so the map can say where they came from. |
+
+**Steps**
+
+1. Check that every object in `.objs` exists.
+2. Run `nm` on each object. Global symbols (upper-case types such as `T` or `U`) go into the symbol table; local labels like `f_jama.L1` stay inside their object.
+3. **Resolution check:** every symbol that is used (`U`) must be defined by some object, and no global symbol may be defined twice. Each problem is named, e.g. `'f_main' is used by citurt.o but defined by no object`, and the build stops.
+4. Run `ld -o <dir>/<stem> <objects>` (fork/exec, no shell) to produce the executable.
+5. Run `nm -n` on the executable and write the link map: where `_start` and every `f_` and `g_` symbol ended up.
+
+**Tests.** The `link` suite gives the linker three bad object lists made from `ex1_sum`: no program object (so `f_main` is missing), the program listed twice (`f_jama` and `f_main` defined twice), and a missing object file. Each must be rejected with the expected message. The `run` suite runs the executable each program's full pipeline produced.
 
 # 4. Intermediate File Formats
 
@@ -1120,19 +1134,26 @@ OBJ→./bin/../runtime/citurt.o→runtime
 | PATH | an object file, as a path the linker can open from the folder the pipeline runs in |
 | ROLE | `program` (this program's code) or `runtime` (the Citu runtime) |
 
-## 4.10 Linker output: `prog` and `prog.map` (designed)
+## 4.10 Linker output: `prog` and `prog.map` (implemented)
 
-- **`prog`**: the final ELF64 executable written by the linker.
-- **`prog.map`**: the linker's report, in Citu text format:
+- **`prog`:** the final ELF64 executable, statically linked, with no file extension. Run it with `./prog; echo $?`: the exit status is `main`'s return value, mod 256.
+- **`prog.map`:** the link map, in the usual Citu text form, sorted by address. Real file for `ex1_sum`:
 
 ```
-# CITU-MAP v1 output=out/ex1_sum
+# CITU-MAP v1 output=examples/output/ex1_sum
 # SYMBOL→OBJECT→SECTION→ADDRESS
-_start→citurt.o→.text→0x401000
-main→ex1_sum.o→.text→0x401020
-jama→ex1_sum.o→.text→0x401080
+f_jama→ex1_sum.o→.text→0x0000000000401000
+f_main→ex1_sum.o→.text→0x0000000000401058
+_start→citurt.o→.text→0x0000000000401080
 # END symbols=3 unresolved=0
 ```
+
+| Field | Meaning |
+|---|---|
+| SYMBOL | `_start`, a function `f_<name>`, or a global variable `g_<name>` |
+| OBJECT | the object file the symbol came from |
+| SECTION | `.text` (code), `.bss` (global variables) or `.data` |
+| ADDRESS | where the symbol was placed in the executable |
 
 # 5. Changes after the phase submissions
 
@@ -1179,6 +1200,7 @@ Each phase is submitted as its own commit:
 | Phase 6: Code generation 2 | `src/codegen/codegen.c` in 8 commits on 13 Dec: skeleton → add/sub → jumps → calls → arrays → struct fields → run tests → docs |
 | Phase 7: Optimizer 2 | `src/opt2/opt2.c` in 3 commits: skeleton and jump/no-op rules → store-load and immediate rules → tests and docs |
 | Phase 8: Create executable | `runtime/citurt.asm`, `src/assemble/assemble.c` in 3 commits: runtime → assemble module and manifest → docs |
+| Phase 9: Linker | `src/link/link.c` in 3 commits: symbol table and resolution check → ld and link map → docs |
 | Phase 5: Optimizer 1 | `src/opt1/opt1.c` and `tests/` in 7 commits: control-flow cleanup → folding, propagation, coalescing, dead temps → regression tests → algebraic simplification → local CSE and store forwarding → dead stores → optimization log and docs |
 
 ## 6.2 Repository layout

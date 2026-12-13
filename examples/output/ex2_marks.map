@@ -1,0 +1,7 @@
+# CITU-MAP v1 output=examples/output/ex2_marks
+# SYMBOL	OBJECT	SECTION	ADDRESS
+f_bharo	ex2_marks.o	.text	0x0000000000401000
+f_main	ex2_marks.o	.text	0x000000000040106f
+_start	citurt.o	.text	0x0000000000401140
+g_marks	ex2_marks.o	.bss	0x0000000000402000
+# END symbols=4 unresolved=0

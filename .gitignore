@@ -2,3 +2,8 @@ bin/
 out/
 *.o
 runtime/*.o
+# executables written by the pipeline into examples/output (no file extension)
+examples/output/*
+!examples/output/*.*
+!examples/output/errors/
+examples/output/*.o

@@ -1,0 +1,7 @@
+# CITU-MAP v1 output=examples/output/ex3_point
+# SYMBOL	OBJECT	SECTION	ADDRESS
+f_farq	ex3_point.o	.text	0x0000000000401000
+f_main	ex3_point.o	.text	0x0000000000401043
+_start	citurt.o	.text	0x00000000004010d0
+g_origin	ex3_point.o	.bss	0x0000000000402000
+# END symbols=4 unresolved=0

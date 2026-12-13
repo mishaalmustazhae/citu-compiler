@@ -1,0 +1,6 @@
+# CITU-MAP v1 output=examples/output/ex1_sum
+# SYMBOL	OBJECT	SECTION	ADDRESS
+f_jama	ex1_sum.o	.text	0x0000000000401000
+f_main	ex1_sum.o	.text	0x0000000000401058
+_start	citurt.o	.text	0x0000000000401080
+# END symbols=3 unresolved=0
