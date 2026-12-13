@@ -44,7 +44,7 @@ Each module is a separate program. It reads a file, writes a file, then starts t
 | 5 | Code generation 2 | done |
 | 6 | Optimizer 1 | done |
 | 7 | Optimizer 2 | done |
-| 8 | Create executable | planned |
+| 8 | Create executable | done |
 | 9 | Linker | planned |
 
 ## Since the phase submissions

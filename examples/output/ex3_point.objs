@@ -1,0 +1,5 @@
+# CITU-OBJS v1 input=examples/output/ex3_point.oasm
+# OBJ	PATH	ROLE
+OBJ	examples/output/ex3_point.o	program
+OBJ	./bin/../runtime/citurt.o	runtime
+# END objects=2

@@ -1,0 +1,5 @@
+# CITU-OBJS v1 input=examples/output/ex1_sum.oasm
+# OBJ	PATH	ROLE
+OBJ	examples/output/ex1_sum.o	program
+OBJ	./bin/../runtime/citurt.o	runtime
+# END objects=2

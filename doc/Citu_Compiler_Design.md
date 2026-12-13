@@ -37,7 +37,7 @@ If a module finds an error, it writes what it can, prints the error, exits with 
 | 5 | Optimizer 1 (machine-independent) | `bin/opt1` | `prog.tac` | `prog.otac`, `prog.potac`, `prog.optlog` | codegen | Phase 5, done |
 | 6 | Code generation 2 (target) | `bin/codegen` | `prog.otac` (or `prog.tac`), `prog.sym` | `prog.asm` | opt2 (or assemble) | done |
 | 7 | Optimizer 2 (peephole) | `bin/opt2` | `prog.asm` | `prog.oasm` | assemble | done |
-| 8 | Create executable | `bin/assemble` | `prog.oasm` | `prog.o` | link | planned |
+| 8 | Create executable | `bin/assemble` | `prog.oasm` | `prog.o`, `prog.objs` | link | done |
 | 9 | Linker | `bin/link` | `prog.o` + `citurt.o` | `prog` (executable), `prog.map` | n/a | planned |
 
 The data flow is lexer → parser → semantic → ICG → optimizer 1 → code generator → optimizer 2 → assembler → linker. The course builds the code generator before the optimizers, so optimizer 1 writes exactly the same format it reads (`.otac` has the same format as `.tac`). Until optimizer 1 exists, the ICG starts the code generator directly with `prog.tac`, and later stages work the same way.
@@ -698,7 +698,29 @@ The rules repeat until a full pass changes nothing:
 
 **Results:** ex1 40 → 36 instructions, ex2 82 → 73, ex3 71 → 61, with the same exit codes. **Tests:** `tests/opt2/rules_apply.asm` makes each rule fire once. `tests/opt2/rules_keep.asm` holds look-alikes that must not change: a sized store and widening load, a label between store and load, rcx used again, a too-large constant, and a `call` after the `mov rcx`.
 
-## 3.9 Create executable, Linker (designed, Modules 8–9)
+## 3.9 Create executable (implemented, Module 8)
+
+Module 8 turns the optimized assembly into a machine-code object file and lists everything the linker needs.
+
+1. **Assemble.** It runs `nasm -f elf64 -o prog.o prog.oasm` through `fork`/`execvp`, not a shell, so file names need no quoting. If NASM fails, its messages are shown, the module says so, and the pipeline stops.
+2. **Find the runtime.** The runtime object is `runtime/citurt.o`, found relative to the `bin/` folder the module runs from. `make` builds it from `runtime/citurt.asm`.
+3. **Write the manifest.** `prog.objs` lists the program object and the runtime object, and `link` is started with it.
+
+**The Citu runtime** (`runtime/citurt.asm`). The operating system starts a program at the symbol `_start`, not at `main`, so every Citu program is linked with this small piece of code:
+
+```
+_start:
+    xor rbp, rbp        ; mark the outermost stack frame
+    and rsp, -16        ; the System V ABI wants rsp 16-byte aligned at a call
+    call f_main         ; the code generator's name for main
+    mov edi, eax        ; exit status = main's return value
+    mov eax, 60         ; Linux system call: exit
+    syscall
+```
+
+So a Citu program's result is its exit status: `./prog; echo $?` prints what `main` returned, mod 256.
+
+## 3.10 Linker (designed, Module 9)
 
 | Module | Structure | Purpose |
 |---|---|---|
@@ -1080,10 +1102,26 @@ before (.asm)                         after (.oasm)
     mov dword [rbp-8], eax
 ```
 
-## 4.9 Create executable and Linker: `prog.o`, `prog`, `prog.map` (designed)
+## 4.9 Create executable: `prog.o` and `prog.objs` (implemented)
 
-- **`prog.o`**: a standard ELF64 relocatable object produced from `.oasm` (via `nasm -f elf64`).
-- **`citurt.o`**: the small Citu runtime. It provides `_start`, which calls `main` and passes its return value to `exit`.
+- **`prog.o`:** a standard ELF64 relocatable object made by NASM from `.oasm`.
+- **`prog.objs`:** the object manifest, in the usual Citu text form. Real file for `ex1_sum`:
+
+```
+# CITU-OBJS v1 input=examples/output/ex1_sum.oasm
+# OBJ→PATH→ROLE
+OBJ→examples/output/ex1_sum.o→program
+OBJ→./bin/../runtime/citurt.o→runtime
+# END objects=2
+```
+
+| Field | Meaning |
+|---|---|
+| PATH | an object file, as a path the linker can open from the folder the pipeline runs in |
+| ROLE | `program` (this program's code) or `runtime` (the Citu runtime) |
+
+## 4.10 Linker output: `prog` and `prog.map` (designed)
+
 - **`prog`**: the final ELF64 executable written by the linker.
 - **`prog.map`**: the linker's report, in Citu text format:
 
@@ -1140,6 +1178,7 @@ Each phase is submitted as its own commit:
 | Phase 4: Code generation 1 | `src/icg/icg.c` in 7 commits (skeleton and readers → quads and frames → expressions → arrays/structs → control flow → calls/returns → readable view, hand-off, outputs and docs) |
 | Phase 6: Code generation 2 | `src/codegen/codegen.c` in 8 commits on 13 Dec: skeleton → add/sub → jumps → calls → arrays → struct fields → run tests → docs |
 | Phase 7: Optimizer 2 | `src/opt2/opt2.c` in 3 commits: skeleton and jump/no-op rules → store-load and immediate rules → tests and docs |
+| Phase 8: Create executable | `runtime/citurt.asm`, `src/assemble/assemble.c` in 3 commits: runtime → assemble module and manifest → docs |
 | Phase 5: Optimizer 1 | `src/opt1/opt1.c` and `tests/` in 7 commits: control-flow cleanup → folding, propagation, coalescing, dead temps → regression tests → algebraic simplification → local CSE and store forwarding → dead stores → optimization log and docs |
 
 ## 6.2 Repository layout
