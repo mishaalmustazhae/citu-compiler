@@ -297,6 +297,12 @@ static void count_temps(int from, int to)
 static void gen_quad(const Quad *x)
 {
     if (!strcmp(x->op, "ASSIGN")) { load("rax", x->a1); store(x->r); }
+    else if (!strcmp(x->op, "ADD") || !strcmp(x->op, "SUB")) {      /* r = a1 +/- a2 */
+        load("rax", x->a1);
+        load("rcx", x->a2);
+        emit("%s rax, rcx", !strcmp(x->op, "ADD") ? "add" : "sub");
+        store(x->r);
+    }
     else if (!strcmp(x->op, "RET")) {
         if (strcmp(x->a1, "-")) load("rax", x->a1);
         emit("jmp .ret_%s", cur_func);
