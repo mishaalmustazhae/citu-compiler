@@ -303,6 +303,19 @@ static void gen_quad(const Quad *x)
         emit("%s rax, rcx", !strcmp(x->op, "ADD") ? "add" : "sub");
         store(x->r);
     }
+    else if (!strcmp(x->op, "LABEL")) fprintf(out, ".%s:\n", x->r);     /* labels are unique in the program */
+    else if (!strcmp(x->op, "GOTO"))  emit("jmp .%s", x->r);
+    else if (x->op[0] == 'I' && x->op[1] == 'F') {                        /* IFxx a b L */
+        static const char *ops[][2] = { {"IFLT", "jl"}, {"IFGT", "jg"}, {"IFEQ", "je"},
+                                        {"IFGE", "jge"}, {"IFLE", "jle"}, {"IFNE", "jne"} };
+        const char *j = NULL;
+        for (int k = 0; k < 6; k++) if (!strcmp(x->op, ops[k][0])) j = ops[k][1];
+        if (!j) { cg_error("unknown jump '%s'", x->op); return; }
+        load("rax", x->a1);           /* both widened to 64 bits by type, so a  */
+        load("rcx", x->a2);           /* signed 64-bit compare is right for all */
+        emit("cmp rax, rcx");
+        emit("%s .%s", j, x->r);
+    }
     else if (!strcmp(x->op, "RET")) {
         if (strcmp(x->a1, "-")) load("rax", x->a1);
         emit("jmp .ret_%s", cur_func);
