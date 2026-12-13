@@ -64,14 +64,13 @@ for src in tests/opt2/*.asm; do
     check opt2 "$n" "$out/$n.oasm"
 done
 
-# run: build to assembly, assemble, link with the Citu runtime, run it and
+# run: compile through the pipeline to prog.o, link it with the Citu runtime, run it and
 # compare the exit code (main's return value, mod 256) with expected/<name>.exit
 for src in tests/run/*.citu examples/ex*.citu; do
     n=$(basename "$src" .citu); run "$src"
-    asm="$out/w/$n.oasm"; [ -f "$asm" ] || asm="$out/w/$n.asm"   # optimized assembly when opt2 ran
-    if [ ! -f "$asm" ]; then echo "FAIL run/$n: no .asm"; cat "$out/w/stderr"; fail=$((fail + 1)); continue; fi
-    if ! nasm -f elf64 "$asm" -o "$out/w/$n.o" || ! ld runtime/citurt.o "$out/w/$n.o" -o "$out/w/$n.exe"; then
-        echo "FAIL run/$n: assemble/link failed"; fail=$((fail + 1)); continue
+    if [ ! -f "$out/w/$n.o" ]; then echo "FAIL run/$n: the pipeline made no .o"; cat "$out/w/stderr"; fail=$((fail + 1)); continue; fi
+    if ! ld runtime/citurt.o "$out/w/$n.o" -o "$out/w/$n.exe"; then   # the pipeline's own object
+        echo "FAIL run/$n: link failed"; fail=$((fail + 1)); continue
     fi
     "$out/w/$n.exe"; echo $? > "$out/$n.exit"
     if [ -f "tests/run/expected/$n.exit" ] || [ "$UPDATE" = "--update" ]; then check run "$n" "$out/$n.exit"; fi
