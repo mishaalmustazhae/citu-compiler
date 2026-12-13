@@ -41,11 +41,11 @@ $(BIN):
 FILE ?= examples/ex1_sum.citu
 run: all
 	./$(BIN)/lexer $(FILE) out
-	@echo "outputs in out/"
+	@echo "outputs in out/; run the program with:  ./out/$(basename $(notdir $(FILE))); echo \$$?"
 
 help:
 	@echo "make               build every module into bin/"
-	@echo "make run FILE=x    compile x.citu through the pipeline, outputs in out/"
+	@echo "make run FILE=x    compile x.citu to the executable out/x"
 	@echo "make examples      compile all examples into examples/output/"
 	@echo "make test          run the regression tests"
 	@echo "make clean         remove bin/, out/ and examples/output/"

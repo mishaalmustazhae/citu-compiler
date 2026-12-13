@@ -10,10 +10,16 @@
  *   - every symbol some object uses is defined by some object, and
  *   - no global symbol is defined by two objects.
  * Either problem is reported by name and stops the build.
+ *
+ * Then the objects are linked with the system linker (ld) into the
+ * executable <dir>/<stem>, and <dir>/<stem>.map records where each program
+ * symbol ended up (CITU-MAP format). This is the last module.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include "../common/citu.h"
 
 /* ======================= 1. OBJECT MANIFEST ======================= */
@@ -49,6 +55,12 @@ static int read_objs(const char *path)
 }
 
 /* ======================= 2. GLOBAL SYMBOL TABLE ======================= */
+
+/* program-local data symbols (g_<name> globals of the Citu program) and the
+   object they live in, for the link map */
+typedef struct { char name[128]; int obj; } LocalSym;
+static LocalSym locs[1024];
+static int nlocs;
 
 typedef struct {
     char name[128];
@@ -89,13 +101,79 @@ static int scan_object(int k)
         if (n == 2) { type = a[0]; name = b; }          /* "U name"       */
         else if (n == 3) { type = b[0]; name = c; }     /* "addr T name"  */
         else continue;
-        if (type < 'A' || type > 'Z') continue;         /* local symbol   */
+        if (type < 'A' || type > 'Z') {                 /* local symbol   */
+            if (!strncmp(name, "g_", 2) && nlocs < 1024) {
+                snprintf(locs[nlocs].name, sizeof locs[nlocs].name, "%.127s", name);
+                locs[nlocs++].obj = k;
+            }
+            continue;
+        }
         GSym *s = gsym(name);
         if (!s) { fprintf(stderr, "[link] too many symbols\n"); pclose(p); return 0; }
         if (type == 'U') { if (s->used_by < 0) s->used_by = k; }
         else { s->defs++; if (s->defined_in < 0) { s->defined_in = k; s->type = type; } }
     }
     return pclose(p) == 0;
+}
+
+/* ======================= 3. LINK AND MAP ======================= */
+
+static int run(char *const argv[])
+{
+    pid_t pid = fork();
+    if (pid < 0) { perror("fork"); return -1; }
+    if (pid == 0) { execvp(argv[0], argv); perror(argv[0]); _exit(127); }
+    int status;
+    if (waitpid(pid, &status, 0) < 0) { perror("waitpid"); return -1; }
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+/* which object a symbol of the final executable came from */
+static const char *origin(const char *name)
+{
+    for (int i = 0; i < ngs; i++)
+        if (!strcmp(gs[i].name, name) && gs[i].defined_in >= 0) return base(objs[gs[i].defined_in].path);
+    for (int i = 0; i < nlocs; i++)
+        if (!strcmp(locs[i].name, name)) return base(objs[locs[i].obj].path);
+    return "?";
+}
+
+static const char *section_of(char type)
+{
+    switch (type) {
+    case 'T': case 't': return ".text";
+    case 'B': case 'b': return ".bss";
+    case 'D': case 'd': return ".data";
+    default:            return "?";
+    }
+}
+
+/* CITU-MAP: one row per _start / f_* / g_* symbol of the executable */
+static int write_map(const char *exe, const char *map)
+{
+    if (strchr(exe, '\'')) return 0;
+    char cmd[1100];
+    snprintf(cmd, sizeof cmd, "nm -n '%s'", exe);
+    FILE *p = popen(cmd, "r");
+    if (!p) { perror("nm"); return 0; }
+    FILE *o = fopen(map, "w");
+    if (!o) { perror(map); pclose(p); return 0; }
+    fprintf(o, "# CITU-MAP v1 output=%s\n", exe);
+    fprintf(o, "# SYMBOL\tOBJECT\tSECTION\tADDRESS\n");
+    char line[512];
+    int n = 0;
+    while (fgets(line, sizeof line, p)) {
+        char addr[64], t[8], name[256];
+        if (sscanf(line, "%63s %7s %255s", addr, t, name) != 3) continue;
+        if (strcmp(name, "_start") && strncmp(name, "f_", 2) && strncmp(name, "g_", 2)) continue;
+        if (strchr(name, '.')) continue;                   /* f_jama.L1 and other local labels */
+        fprintf(o, "%s\t%s\t%s\t0x%s\n", name, origin(name), section_of(t[0]), addr);
+        n++;
+    }
+    fprintf(o, "# END symbols=%d unresolved=0\n", n);
+    fclose(o);
+    pclose(p);
+    return 1;
 }
 
 /* ======================= main ======================= */
@@ -130,6 +208,22 @@ int main(int argc, char **argv)
         fprintf(stderr, "[link] stopping: %d unresolved, %d defined twice\n", unresolved, duplicate);
         return 1;
     }
-    printf("[link] %s: %d objects, %d global symbols, 0 unresolved\n", manifest, nobjs, ngs);
+    /* link: <dir>/<stem> from <dir>/<stem>.objs */
+    char dir[512], stem[256], exe[800], map[800];
+    path_dir(manifest, dir, sizeof dir);
+    path_stem(manifest, stem, sizeof stem);
+    snprintf(exe, sizeof exe, "%s/%s", dir, stem);
+    snprintf(map, sizeof map, "%s/%s.map", dir, stem);
+
+    char *args[40];
+    int na = 0;
+    args[na++] = "ld"; args[na++] = "-o"; args[na++] = exe;
+    for (int k = 0; k < nobjs; k++) args[na++] = objs[k].path;
+    args[na] = NULL;
+    if (run(args) != 0) { fprintf(stderr, "[link] error: ld failed\n"); return 1; }
+    if (!write_map(exe, map)) { fprintf(stderr, "[link] error: cannot write %s\n", map); return 1; }
+
+    printf("[link] %s: %d objects, %d global symbols, 0 unresolved -> %s, %s\n", manifest, nobjs, ngs, exe, map);
+    printf("[link] run it with:  ./%s; echo $?\n", exe);
     return 0;
 }

@@ -77,15 +77,12 @@ for n in missing_main duplicate missing_file; do
     check link "$n" "$out/$n.err"
 done
 
-# run: compile through the pipeline to prog.o, link it with the Citu runtime, run it and
+# run: compile through the whole pipeline to an executable, run it and
 # compare the exit code (main's return value, mod 256) with expected/<name>.exit
 for src in tests/run/*.citu examples/ex*.citu; do
     n=$(basename "$src" .citu); run "$src"
-    if [ ! -f "$out/w/$n.o" ]; then echo "FAIL run/$n: the pipeline made no .o"; cat "$out/w/stderr"; fail=$((fail + 1)); continue; fi
-    if ! ld runtime/citurt.o "$out/w/$n.o" -o "$out/w/$n.exe"; then   # the pipeline's own object
-        echo "FAIL run/$n: link failed"; fail=$((fail + 1)); continue
-    fi
-    "$out/w/$n.exe"; echo $? > "$out/$n.exit"
+    if [ ! -x "$out/w/$n" ]; then echo "FAIL run/$n: the pipeline made no executable"; cat "$out/w/stderr"; fail=$((fail + 1)); continue; fi
+    "$out/w/$n"; echo $? > "$out/$n.exit"            # the pipeline's own executable
     if [ -f "tests/run/expected/$n.exit" ] || [ "$UPDATE" = "--update" ]; then check run "$n" "$out/$n.exit"; fi
 done
 
