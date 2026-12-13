@@ -59,7 +59,7 @@ done
 nasm -f elf64 tests/run/start_stub.asm -o "$out/start.o"
 for src in tests/run/*.citu examples/ex*.citu; do
     n=$(basename "$src" .citu); run "$src"
-    asm="$out/w/$n.asm"
+    asm="$out/w/$n.oasm"; [ -f "$asm" ] || asm="$out/w/$n.asm"   # optimized assembly when opt2 ran
     if [ ! -f "$asm" ]; then echo "FAIL run/$n: no .asm"; cat "$out/w/stderr"; fail=$((fail + 1)); continue; fi
     if ! nasm -f elf64 "$asm" -o "$out/w/$n.o" || ! ld "$out/start.o" "$out/w/$n.o" -o "$out/w/$n.exe"; then
         echo "FAIL run/$n: assemble/link failed"; fail=$((fail + 1)); continue
