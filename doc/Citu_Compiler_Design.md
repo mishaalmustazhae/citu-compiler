@@ -36,7 +36,7 @@ If a module finds an error, it writes what it can, prints the error, exits with 
 | 4 | Code generation 1 (intermediate) | `bin/icg` | `prog.atree`, `prog.sym` | `prog.tac`, `prog.ptac` | opt1 (or codegen) | Phase 4, done |
 | 5 | Optimizer 1 (machine-independent) | `bin/opt1` | `prog.tac` | `prog.otac`, `prog.potac`, `prog.optlog` | codegen | Phase 5, done |
 | 6 | Code generation 2 (target) | `bin/codegen` | `prog.otac` (or `prog.tac`), `prog.sym` | `prog.asm` | opt2 (or assemble) | done |
-| 7 | Optimizer 2 (peephole) | `bin/opt2` | `prog.asm` | `prog.oasm` | assemble | planned |
+| 7 | Optimizer 2 (peephole) | `bin/opt2` | `prog.asm` | `prog.oasm` | assemble | done |
 | 8 | Create executable | `bin/assemble` | `prog.oasm` | `prog.o` | link | planned |
 | 9 | Linker | `bin/link` | `prog.o` + `citurt.o` | `prog` (executable), `prog.map` | n/a | planned |
 
@@ -677,11 +677,31 @@ A variable at `.sym` offset `o` is at `[rbp - (L - o)]`; array elements and stru
 - arithmetic on `float` values
 - functions with more than 6 parameters (only register arguments are used)
 
-## 3.8 Optimizer 2, Create executable, Linker (designed, Modules 7–9)
+## 3.8 Optimizer 2 (implemented, Module 7)
+
+A peephole optimizer on the assembly text. It only ever deletes or shortens instructions, and only where it can prove the result is the same.
+
+| Structure | Definition | Purpose |
+|---|---|---|
+| Line array | `Line { char text[160]; int dead; }` | The whole `.asm`. Deleted lines are marked `dead` and skipped when `.oasm` is written. |
+| Window | the current instruction and the next live non-comment line (`next_line()`) | What each rule looks at. A label is never skipped over, so no rule works across a place where another jump could arrive. |
+
+The rules repeat until a full pass changes nothing:
+
+| Rule | Before → after | Why it is safe |
+|---|---|---|
+| jumpnext | `jmp .X` directly before `.X:` → deleted | execution goes there anyway |
+| movself | `mov R, R` → deleted | changes nothing |
+| addzero | `add R, 0` / `sub R, 0` → deleted | R unchanged; the code generator never uses flags after an add/sub (every jump follows its own `cmp`) |
+| storeload | `mov [rbp-N], rax` then `mov rax, [rbp-N]` → load deleted | rax already holds that value. Only full 64-bit moves (temporary slots), never a sized store followed by a widening load |
+| immediate | `mov rcx, IMM` then `add/sub/cmp rax, rcx` → `add/sub/cmp rax, IMM` | when IMM fits in 32 bits and rcx is dead afterwards: not read before it is written again. A label, jump, `leave` or `ret` ends the search as dead (the code generator reloads every operand per TAC quad); a `call` keeps it (rcx may be an argument) |
+
+**Results:** ex1 40 → 36 instructions, ex2 82 → 73, ex3 71 → 61, with the same exit codes. **Tests:** `tests/opt2/rules_apply.asm` makes each rule fire once. `tests/opt2/rules_keep.asm` holds look-alikes that must not change: a sized store and widening load, a label between store and load, rcx used again, a too-large constant, and a `call` after the `mov rcx`.
+
+## 3.9 Create executable, Linker (designed, Modules 8–9)
 
 | Module | Structure | Purpose |
 |---|---|---|
-| Optimizer 2 | sliding window of 2–3 assembly lines | Peephole rules: drop `mov` to itself, a store followed by a load of the same location, a jump to the next line, `add x, 0`. |
 | Linker | global symbol table `{ name, object, section, offset, defined }` | Checks that every symbol is defined exactly once, then links. |
 
 # 4. Intermediate File Formats
@@ -1039,9 +1059,26 @@ f_jama:
 
 (The `; …` notes are added here for reading; the generated file has none.)
 
-## 4.8 Optimizer 2 output: `prog.oasm` (designed)
+## 4.8 Optimizer 2 output: `prog.oasm` (implemented)
 
-The same format as `.asm`, after peephole optimization. Its header lists the rules applied and its footer gives the line counts before and after.
+The same format as `.asm`, after peephole optimization. The header `; CITU-ASM v1 input=prog.asm optimized=jumpnext,movself,addzero,storeload,immediate` lists the rules, and the footer `; END lines=N removed=M` gives the instruction count and how many were removed. Before and after for the loop in `ex3_point` (real files):
+
+```
+before (.asm)                         after (.oasm)
+.L3:                                  .L3:
+    movsxd rax, dword [rbp-24+0]          movsxd rax, dword [rbp-24+0]
+    mov [rbp-32], rax                     mov [rbp-32], rax
+    mov rax, [rbp-32]                     add rax, 1
+    mov rcx, 1                            mov [rbp-40], rax
+    add rax, rcx                          mov dword [rbp-24+0], eax
+    mov [rbp-40], rax                     movsxd rax, dword [rbp-8]
+    mov rax, [rbp-40]                     add rax, 1
+    mov dword [rbp-24+0], eax             mov dword [rbp-8], eax
+    movsxd rax, dword [rbp-8]
+    mov rcx, 1
+    add rax, rcx
+    mov dword [rbp-8], eax
+```
 
 ## 4.9 Create executable and Linker: `prog.o`, `prog`, `prog.map` (designed)
 
@@ -1101,6 +1138,8 @@ Each phase is submitted as its own commit:
 | Phase 2: Lexer + Parser | `src/common/citu.h`, `src/lexer/lexer.c`, `src/parser/parser.c`, `Makefile`, `examples/output/` |
 | Phase 3: Semantic analysis | `src/semantic/semantic.c`, `examples/errors/sem_errors.citu`, `.sym`/`.atree` outputs, this document updated |
 | Phase 4: Code generation 1 | `src/icg/icg.c` in 7 commits (skeleton and readers → quads and frames → expressions → arrays/structs → control flow → calls/returns → readable view, hand-off, outputs and docs) |
+| Phase 6: Code generation 2 | `src/codegen/codegen.c` in 8 commits on 13 Dec: skeleton → add/sub → jumps → calls → arrays → struct fields → run tests → docs |
+| Phase 7: Optimizer 2 | `src/opt2/opt2.c` in 3 commits: skeleton and jump/no-op rules → store-load and immediate rules → tests and docs |
 | Phase 5: Optimizer 1 | `src/opt1/opt1.c` and `tests/` in 7 commits: control-flow cleanup → folding, propagation, coalescing, dead temps → regression tests → algebraic simplification → local CSE and store forwarding → dead stores → optimization log and docs |
 
 ## 6.2 Repository layout

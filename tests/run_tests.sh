@@ -4,6 +4,7 @@
 #   tests/parser/X.citu    -> compares ACCEPTED, or the syntax error lines
 #   tests/semantic/X.citu  -> compares the diagnostics written into X.sym
 #   tests/opt1/X.citu and examples/ex*.citu -> compares the quads of X.otac
+#   tests/opt2/X.asm                         -> compares the lines of X.oasm
 #   tests/run/X.citu and examples/ex*.citu  -> runs the compiled program and
 #                                              compares its exit code
 # Usage: ./tests/run_tests.sh [--update]   (--update rewrites expected files:
@@ -52,6 +53,15 @@ for src in tests/opt1/*.citu examples/ex*.citu; do
     if [ ! -f "$out/w/$n.otac" ]; then echo "FAIL opt1/$n: no .otac"; fail=$((fail + 1)); continue; fi
     grep -v '^#' "$out/w/$n.otac" > "$out/$n.otac"
     check opt1 "$n" "$out/$n.otac"
+done
+
+# opt2: hand-written assembly straight into bin/opt2; compare the .oasm lines
+for src in tests/opt2/*.asm; do
+    n=$(basename "$src" .asm)
+    mkdir -p "$out/o2"; cp "$src" "$out/o2/$n.asm"
+    ./bin/opt2 "$out/o2/$n.asm" > /dev/null 2>&1
+    grep -v '^;' "$out/o2/$n.oasm" > "$out/$n.oasm"
+    check opt2 "$n" "$out/$n.oasm"
 done
 
 # run: build to assembly, assemble, link with the test start stub, run it and

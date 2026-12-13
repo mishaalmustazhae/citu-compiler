@@ -1,0 +1,8 @@
+f_t:
+    mov [rbp-24], rax
+    add rax, 7
+    cmp rax, -3
+    jge .L1
+.L1:
+    leave
+    ret

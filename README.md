@@ -43,7 +43,7 @@ Each module is a separate program. It reads a file, writes a file, then starts t
 | 4 | Code generation 1 (intermediate) | done |
 | 5 | Code generation 2 | done |
 | 6 | Optimizer 1 | done |
-| 7 | Optimizer 2 | planned |
+| 7 | Optimizer 2 | done |
 | 8 | Create executable | planned |
 | 9 | Linker | planned |
 
