@@ -1177,6 +1177,35 @@ Further small changes on 9 December 2026:
 | `2f2aebc` | 14:07 | lexer | one clear error per non-ASCII or control character; CRLF test |
 | this commit | 14:08 | build + docs | `make run FILE=…`, `make help`; this table |
 
+On 13 December 2026 the remaining four modules were built and documented in 17 commits about 30 minutes apart, each tested before it was pushed, followed by a final review commit:
+
+| Commit | Time | Phase | What changed |
+|---|---|---|---|
+| `26e8e14` | 13:59 | 6 | code generator skeleton: readers, frames, parameters, ASSIGN/RET |
+| `349dfce` | 14:30 | 6 | addition and subtraction |
+| `91a2ee4` | 15:01 | 6 | labels, jumps and conditional jumps |
+| `36d8d97` | 15:30 | 6 | function calls and arguments |
+| `c8e4d13` | 16:00 | 6 | array elements |
+| `f9732df` | 16:30 | 6 | struct fields |
+| `f43a6f9` | 17:01 | 6 | run tests that execute the generated code |
+| `0e1b793` | 17:31 | 6 | documentation for code generation 2 |
+| `defb087` | 18:01 | 7 | optimizer 2 skeleton, jump and no-op rules |
+| `73bdc81` | 18:31 | 7 | store-load and immediate-operand rules |
+| `41e490a` | 19:01 | 7 | optimizer 2 tests, outputs and docs |
+| `3e64085` | 19:30 | 8 | Citu runtime |
+| `fee065a` | 20:01 | 8 | assemble module and object manifest |
+| `221cb67` | 20:31 | 8 | documentation for create executable |
+| `97ebae6` | 21:01 | 9 | linker symbol table and resolution check |
+| `451fa53` | 21:31 | 9 | link with ld and write the link map |
+| `70a9554` | 22:01 | 9 | documentation for the linker |
+| this commit | 22:30 | all | final review of the document, README and outputs |
+
+## Known limitations
+
+- **Floats:** the code generator does not do `float` arithmetic. A program that computes with a `float` value is reported as unsupported at code generation; declaring a `float` that optimization removes, as in ex3, is fine.
+- **Parameters:** a function can take at most 6 parameters, because only register arguments (System V) are used.
+- **Output:** a Citu program's only output is its exit status, `main`'s return value mod 256. The language has no input/output statements.
+
 # 6. Git Repository
 
 | | |
@@ -1197,11 +1226,11 @@ Each phase is submitted as its own commit:
 | Phase 2: Lexer + Parser | `src/common/citu.h`, `src/lexer/lexer.c`, `src/parser/parser.c`, `Makefile`, `examples/output/` |
 | Phase 3: Semantic analysis | `src/semantic/semantic.c`, `examples/errors/sem_errors.citu`, `.sym`/`.atree` outputs, this document updated |
 | Phase 4: Code generation 1 | `src/icg/icg.c` in 7 commits (skeleton and readers → quads and frames → expressions → arrays/structs → control flow → calls/returns → readable view, hand-off, outputs and docs) |
+| Phase 5: Optimizer 1 | `src/opt1/opt1.c` and `tests/` in 7 commits: control-flow cleanup → folding, propagation, coalescing, dead temps → regression tests → algebraic simplification → local CSE and store forwarding → dead stores → optimization log and docs |
 | Phase 6: Code generation 2 | `src/codegen/codegen.c` in 8 commits on 13 Dec: skeleton → add/sub → jumps → calls → arrays → struct fields → run tests → docs |
 | Phase 7: Optimizer 2 | `src/opt2/opt2.c` in 3 commits: skeleton and jump/no-op rules → store-load and immediate rules → tests and docs |
 | Phase 8: Create executable | `runtime/citurt.asm`, `src/assemble/assemble.c` in 3 commits: runtime → assemble module and manifest → docs |
 | Phase 9: Linker | `src/link/link.c` in 3 commits: symbol table and resolution check → ld and link map → docs |
-| Phase 5: Optimizer 1 | `src/opt1/opt1.c` and `tests/` in 7 commits: control-flow cleanup → folding, propagation, coalescing, dead temps → regression tests → algebraic simplification → local CSE and store forwarding → dead stores → optimization log and docs |
 
 ## 6.2 Repository layout
 
@@ -1215,26 +1244,40 @@ citu-compiler/
 ├── examples/
 │   ├── ex1_sum.citu  ex2_marks.citu  ex3_point.citu
 │   ├── errors/        programs that must be rejected
-│   └── output/        .tok .tree .ptree .trace .sym .atree .tac .ptac .otac .potac .optlog + ll1_table.txt
+│   └── output/        every intermediate file: .tok .tree .ptree .trace .sym .atree
+│                      .tac .ptac .otac .potac .optlog .asm .oasm .objs .map + ll1_table.txt
+│                      (the .o files and executables made there are not committed)
+├── runtime/
+│   └── citurt.asm     the Citu runtime: _start calls main and exits with its value
 ├── tests/
-│   ├── run_tests.sh   make test: compares each program's .otac with the expected one
-│   └── opt1/          test programs + expected/ outputs
+│   ├── run_tests.sh   make test: every suite below
+│   ├── lexer/ parser/ semantic/ opt1/ opt2/ link/ run/   test inputs + expected/ outputs
 └── src/
-    ├── common/citu.h  symbols, Token, file helpers, run_next_module()
-    ├── lexer/lexer.c  Module 2a
-    ├── parser/parser.c  Module 2b
+    ├── common/citu.h        symbols, Token, file helpers, run_next_module()
+    ├── lexer/lexer.c        Module 2a
+    ├── parser/parser.c      Module 2b
     ├── semantic/semantic.c  Module 3
-    ├── icg/icg.c  Module 4
-    └── opt1/opt1.c  Module 5
+    ├── icg/icg.c            Module 4
+    ├── opt1/opt1.c          Module 5
+    ├── codegen/codegen.c    Module 6
+    ├── opt2/opt2.c          Module 7
+    ├── assemble/assemble.c  Module 8
+    └── link/link.c          Module 9
 ```
 
 ## 6.3 Build and run
 
+Needs `gcc`, `nasm` and `ld` (binutils) on x86-64 Linux.
+
 ```
-make                                  # builds bin/lexer, bin/parser, bin/semantic, bin/icg, bin/opt1
-./bin/lexer examples/ex1_sum.citu out # lexer -> parser -> semantic -> icg -> opt1, each starting the next
-make examples                         # runs every example into examples/output/
-make test                             # regression tests for every phase
-make run FILE=prog.citu               # one program, outputs in out/
-make help                             # list the targets
+make                                     # builds bin/ (all nine modules) and runtime/citurt.o
+make run FILE=examples/ex2_marks.citu    # .citu -> lexer -> ... -> link -> out/ex2_marks
+./out/ex2_marks; echo $?                 # runs the program: prints 91
+make examples                            # every example into examples/output/
+make test                                # all regression tests (39)
+make help                                # list the targets
 ```
+
+`./bin/lexer prog.citu outdir` starts the same chain by hand. Each module starts the next, and the last one, the linker, leaves the executable `outdir/prog` and its map `outdir/prog.map`.
+
+The examples' results: `ex1_sum` exits with 0 (its `main` returns 0 after computing `jama(10)` = 55), `ex2_marks` with 91, `ex3_point` with 11.

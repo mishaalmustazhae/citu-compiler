@@ -51,12 +51,18 @@ Each module is a separate program. It reads a file, writes a file, then starts t
 | 1 | Docs and design | done |
 | 2 | Lexer + Parser | done |
 | 3 | Semantic analysis | done |
-| 4 | Code generation 1 (intermediate) | done |
-| 5 | Code generation 2 | done |
-| 6 | Optimizer 1 | done |
-| 7 | Optimizer 2 | done |
-| 8 | Create executable | done |
+| 4 | Code generation 1 (intermediate code) | done |
+| 5 | Optimizer 1 (on the intermediate code) | done |
+| 6 | Code generation 2 (x86-64 assembly) | done |
+| 7 | Optimizer 2 (peephole on the assembly) | done |
+| 8 | Create executable (nasm + Citu runtime) | done |
 | 9 | Linker | done |
+
+Phases are numbered in pipeline order, as in the commit messages and the design document.
+
+**Example results** (exit status = `main`'s return value): `ex1_sum` 0, `ex2_marks` 91, `ex3_point` 11.
+
+**Limitations:** no `float` arithmetic in the generated code, at most 6 parameters per function, and a program's only output is its exit status.
 
 ## Since the phase submissions
 
@@ -64,10 +70,12 @@ The earlier phases keep improving: full-suite `make test`, lexer block comments 
 
 ## Build and run
 
+Needs `gcc`, `nasm` and `ld` on x86-64 Linux.
+
 ```
-make                                   # bin/lexer, bin/parser, bin/semantic, bin/icg, bin/opt1
-make test                              # regression tests for every phase
-make run FILE=prog.citu                # one program through the pipeline, outputs in out/
-./bin/lexer examples/ex1_sum.citu out  # .citu -> lexer -> .tok -> parser -> .tree -> semantic -> .sym + .atree -> icg -> .tac -> opt1 -> .otac
+make                                   # all nine modules (bin/) and the runtime
+make run FILE=prog.citu                # prog.citu -> out/prog (a runnable program)
+./out/prog; echo $?                    # run it
 make examples                          # all examples -> examples/output/
+make test                              # regression tests for every phase
 ```
