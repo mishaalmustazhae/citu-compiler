@@ -1,0 +1,18 @@
+// run test: nested agar/magar; 2 + 3 + 3 + 0 + 1 = 9
+int32 grade(int32 m)
+shuro
+    agar (m > 89) shuro wapis 3; khatam
+    magar
+    shuro
+        agar (m > 49)
+        shuro
+            agar (m > 69) shuro wapis 2; khatam
+            magar shuro wapis 1; khatam
+        khatam
+        magar shuro wapis 0; khatam
+    khatam
+khatam
+int32 main()
+shuro
+    wapis grade(75) + grade(95) + grade(95) + grade(10) + grade(55);
+khatam

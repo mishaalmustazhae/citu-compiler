@@ -1,0 +1,23 @@
+// run test: struct fields in a loop left with nikal
+// p.x counts 0, 3, 6, ...; the loop stops when p.x > p.y (20) -> p.x = 21,
+// steps = 7; result 21 + 7 = 28
+dhancha P
+shuro
+    int16 x;
+    int16 y;
+khatam;
+int32 main()
+shuro
+    dhancha P p;
+    int32 steps;
+    p.x meindalo 0;
+    p.y meindalo 20;
+    steps meindalo 0;
+    jabtak (1 = 1)
+    shuro
+        p.x meindalo p.x + 3;
+        steps meindalo steps + 1;
+        agar (p.x > p.y) shuro nikal; khatam
+    khatam
+    wapis p.x + steps;
+khatam

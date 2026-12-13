@@ -1,0 +1,10 @@
+// run test: recursion, later(3) = 3 + 2 + 1 + 0 = 6
+int32 later(int32 n)
+shuro
+    agar (n < 1) shuro wapis 0; khatam
+    wapis n + later(n - 1);
+khatam
+int32 main()
+shuro
+    wapis later(3);
+khatam

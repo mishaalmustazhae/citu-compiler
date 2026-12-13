@@ -1,0 +1,9 @@
+// run test: five arguments in registers, 10 - 1 + 20 - 2 + 30 = 57
+int32 five(int32 a, int16 b, int32 c, char d, uint16 e)
+shuro
+    wapis a - b + c - d + e;
+khatam
+int32 main()
+shuro
+    wapis five(10, 1, 20, 2, 30);
+khatam

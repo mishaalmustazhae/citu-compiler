@@ -1,0 +1,9 @@
+// run test: 300 stored in a char keeps 300 mod 256 = 44
+int32 main()
+shuro
+    char c;
+    int32 big;
+    big meindalo 300;
+    c meindalo big;
+    wapis c;
+khatam

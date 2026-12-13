@@ -1,0 +1,24 @@
+// run test: global array filled by a khali function, maximum = 91
+int16 marks[5];
+khali fill()
+shuro
+    marks[0] meindalo 45;
+    marks[1] meindalo 72;
+    marks[2] meindalo 38;
+    marks[3] meindalo 91;
+    marks[4] meindalo 60;
+khatam
+int32 main()
+shuro
+    int16 i;
+    int16 max;
+    fill();
+    max meindalo marks[0];
+    i meindalo 1;
+    jabtak (i < 5)
+    shuro
+        agar (marks[i] > max) shuro max meindalo marks[i]; khatam
+        i meindalo i + 1;
+    khatam
+    wapis max;
+khatam

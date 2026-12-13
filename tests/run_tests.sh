@@ -4,6 +4,8 @@
 #   tests/parser/X.citu    -> compares ACCEPTED, or the syntax error lines
 #   tests/semantic/X.citu  -> compares the diagnostics written into X.sym
 #   tests/opt1/X.citu and examples/ex*.citu -> compares the quads of X.otac
+#   tests/run/X.citu and examples/ex*.citu  -> runs the compiled program and
+#                                              compares its exit code
 # Usage: ./tests/run_tests.sh [--update]   (--update rewrites expected files:
 #        check every changed file by hand before committing it)
 cd "$(dirname "$0")/.." || exit 1
@@ -50,6 +52,20 @@ for src in tests/opt1/*.citu examples/ex*.citu; do
     if [ ! -f "$out/w/$n.otac" ]; then echo "FAIL opt1/$n: no .otac"; fail=$((fail + 1)); continue; fi
     grep -v '^#' "$out/w/$n.otac" > "$out/$n.otac"
     check opt1 "$n" "$out/$n.otac"
+done
+
+# run: build to assembly, assemble, link with the test start stub, run it and
+# compare the exit code (main's return value, mod 256) with expected/<name>.exit
+nasm -f elf64 tests/run/start_stub.asm -o "$out/start.o"
+for src in tests/run/*.citu examples/ex*.citu; do
+    n=$(basename "$src" .citu); run "$src"
+    asm="$out/w/$n.asm"
+    if [ ! -f "$asm" ]; then echo "FAIL run/$n: no .asm"; cat "$out/w/stderr"; fail=$((fail + 1)); continue; fi
+    if ! nasm -f elf64 "$asm" -o "$out/w/$n.o" || ! ld "$out/start.o" "$out/w/$n.o" -o "$out/w/$n.exe"; then
+        echo "FAIL run/$n: assemble/link failed"; fail=$((fail + 1)); continue
+    fi
+    "$out/w/$n.exe"; echo $? > "$out/$n.exit"
+    if [ -f "tests/run/expected/$n.exit" ] || [ "$UPDATE" = "--update" ]; then check run "$n" "$out/$n.exit"; fi
 done
 
 rm -rf "$out"
