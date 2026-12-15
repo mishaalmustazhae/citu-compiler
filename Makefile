@@ -48,6 +48,9 @@ help:
 	@echo "make run FILE=x    compile x.citu to the executable out/x"
 	@echo "make examples      compile all examples into examples/output/"
 	@echo "make test          run the regression tests"
+	@echo "make mid           build only phases 2-4 (lexer, parser, semantic, ICG)"
+	@echo "make mid-run FILE=x  run x.citu through phases 2-4 into out-mid/"
+	@echo "make mid-demo      run all examples and error examples through phases 2-4"
 	@echo "make clean         remove bin/, out/ and examples/output/"
 
 # compile every example; the lexer triggers the parser on its own
@@ -58,7 +61,25 @@ examples: all
 test: all
 	./tests/run_tests.sh
 
-clean:
-	rm -rf $(BIN) out examples/output runtime/citurt.o
+# ---- mid evaluation: phases 2-4 only (lexer, parser, semantic, ICG) ----
+# Builds just those four modules into bin-mid/, so the chain stops cleanly
+# after the ICG writes .tac. Needs only gcc (no nasm or ld).
+MID_BIN = bin-mid
+MID_OUT = out-mid
 
-.PHONY: all run help examples test clean
+mid:
+	@$(MAKE) --no-print-directory BIN=$(MID_BIN) $(MID_BIN)/lexer $(MID_BIN)/parser $(MID_BIN)/semantic $(MID_BIN)/icg
+
+# one program through phases 2-4:  make mid-run FILE=examples/ex2_marks.citu
+mid-run: mid
+	./$(MID_BIN)/lexer $(FILE) $(MID_OUT)
+	@echo "outputs of phases 2-4 are in $(MID_OUT)/"
+
+# every example and every error example, one after another
+mid-demo: mid
+	@./tests/mid_demo.sh
+
+clean:
+	rm -rf $(BIN) out examples/output runtime/citurt.o bin-mid out-mid
+
+.PHONY: all run help examples test clean mid mid-run mid-demo

@@ -1,5 +1,7 @@
 bin/
 out/
+bin-mid/
+out-mid/
 *.o
 runtime/*.o
 # executables written by the pipeline into examples/output (no file extension)

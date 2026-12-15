@@ -68,6 +68,16 @@ Phases are numbered in pipeline order, as in the commit messages and the design 
 
 The earlier phases keep improving: full-suite `make test`, lexer block comments and caret errors, parser error recovery, return-path checks in the semantic analyzer, and source-line notes in the intermediate code. See section 5 of the design document.
 
+## Mid evaluation: phases 2-4 only
+
+These targets build just the lexer, parser, semantic analyzer and ICG (into `bin-mid/`), so the chain stops cleanly after `.tac` is written. Only `gcc` is needed.
+
+```
+make mid                                     # build phases 2-4
+make mid-run FILE=examples/ex1_sum.citu      # one program -> out-mid/ (.tok .tree .trace .sym .atree .tac ...)
+make mid-demo                                # every example, then the three programs that must be rejected
+```
+
 ## Build and run
 
 Needs `gcc`, `nasm` and `ld` on x86-64 Linux.
